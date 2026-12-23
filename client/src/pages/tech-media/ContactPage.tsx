@@ -15,8 +15,17 @@ import {
 } from "@/lib/tech-media/studioSubmissions";
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/tech-media/whatsapp";
 import { toast } from "sonner";
+import { trackShootBriefLead, trackWhatsAppClick } from "@/lib/analytics/adTracking";
 import { LocationIcon, MailIcon, MpesaIcon, PhoneIcon, SocialIcon, WhatsAppIcon } from "@/components/tech-media/BrandIcons";
 import { PHOTOGRAPHY_FOOTER } from "@/lib/tech-media/footerConfig";
+
+/** Pull a KES amount out of a package price label such as "KES 25,000". */
+function parseKesAmount(price: string | undefined): number | undefined {
+  if (!price) return undefined;
+  const digits = price.replace(/[^\d]/g, "");
+  const n = digits ? Number(digits) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
 
 function readPackagePrefill(): { label: string; shootType: string; pkg: string; group: string; price: string } | null {
   if (typeof window === "undefined") return null;
@@ -132,6 +141,12 @@ export default function ContactPage() {
         userId: user?.uid ?? null,
       });
 
+      trackShootBriefLead({
+        serviceType: shootType,
+        packageTitle: packagePrefill?.label,
+        valueKes: parseKesAmount(packagePrefill?.price),
+      });
+
       setSubmittedBrief({
         whatsappUrl: buildBriefWhatsAppUrl(shareUrl),
         inspoUrl: shareUrl,
@@ -166,6 +181,7 @@ export default function ContactPage() {
                           <a
                             href={submittedBrief.whatsappUrl}
                             target="_blank"
+                            onClick={() => trackWhatsAppClick("contact_brief_submitted")}
                             rel="noopener noreferrer"
                             className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-600/90 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
                           >
@@ -473,6 +489,7 @@ export default function ContactPage() {
                     <a
                       href={buildWhatsAppUrl(whatsappNumber, `Hi ${brand.name}, I'd like to talk about planning a shoot.`) ?? undefined}
                       target="_blank"
+                      onClick={() => trackWhatsAppClick("contact_sidebar")}
                       rel="noopener noreferrer"
                       className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-emerald-600/90 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(5,150,105,0.25)] transition hover:bg-emerald-500"
                     >

@@ -14,6 +14,7 @@ import { MPESA_PAYMENT, submitStudioInquiry } from "@/lib/tech-media/studioSubmi
 import { PHOTOGRAPHY_FOOTER } from "@/lib/tech-media/footerConfig";
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/tech-media/whatsapp";
 import { toast } from "sonner";
+import { trackQuickNoteLead, trackWhatsAppClick } from "@/lib/analytics/adTracking";
 import { MpesaIcon, SocialIcon, WhatsAppIcon } from "@/components/tech-media/BrandIcons";
 
 type Props = {
@@ -78,6 +79,7 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
         source: "talk-to-us-dialog",
         userId: user?.uid ?? null,
       });
+      trackQuickNoteLead();
       setSent(true);
       toast.success("Message sent to the studio.");
     } finally {
@@ -110,6 +112,7 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
               <a
                 href={directWhatsAppUrl}
                 target="_blank"
+                onClick={() => trackWhatsAppClick("talk_to_us_dialog")}
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-white px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200"
               >

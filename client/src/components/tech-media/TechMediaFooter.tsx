@@ -7,6 +7,7 @@ import { MPESA_PAYMENT } from "@/lib/tech-media/studioSubmissions";
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/tech-media/whatsapp";
 import type { SiteSocialLink } from "@/lib/portfolio/portfolioTypes";
 import { useXaiPortfolioPublicEnabled } from "@/hooks/useXaiPortfolioPublicEnabled";
+import { trackWhatsAppClick } from "@/lib/analytics/adTracking";
 import {
   MailIcon,
   MpesaIcon,
@@ -128,7 +129,7 @@ function PhotographyMediaFooter({
               ) : null}
               {wa ? (
                 <li>
-                  <a href={wa} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2.5 ${linkClass}`}>
+                  <a href={wa} target="_blank" rel="noopener noreferrer" onClick={() => trackWhatsAppClick("footer")} className={`inline-flex items-center gap-2.5 ${linkClass}`}>
                     <WhatsAppIcon className="text-[16px] text-[#25D366]" />
                     WhatsApp us
                   </a>
@@ -146,8 +147,11 @@ function PhotographyMediaFooter({
           </div>
         </div>
 
-        <div className="mt-12 border-t border-white/10 pt-6 text-xs text-zinc-500">
-          © {new Date().getFullYear()} {brandName}
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-zinc-500">
+          <span>© {new Date().getFullYear()} {brandName}</span>
+          <Link href="/privacy" className="text-zinc-500 transition-colors hover:text-white">
+            Privacy
+          </Link>
         </div>
       </div>
     </footer>
@@ -186,8 +190,11 @@ function GeneralFooter() {
             </ul>
           </div>
         </div>
-        <div className="mt-12 border-t border-white/10 pt-6 text-xs text-zinc-500">
-          © {new Date().getFullYear()} {brand.name}
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-zinc-500">
+          <span>© {new Date().getFullYear()} {brand.name}</span>
+          <Link href="/privacy" className="text-zinc-500 transition-colors hover:text-white">
+            Privacy
+          </Link>
         </div>
       </div>
     </footer>

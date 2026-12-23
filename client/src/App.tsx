@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FirebaseAuthProvider } from "./contexts/FirebaseAuthContext";
@@ -10,6 +10,7 @@ import PhotographyPage from "./pages/tech-media/PhotographyPage";
 import { InspoProvider } from "./contexts/InspoContext";
 import { Route, Switch } from "wouter";
 import { StudentTutoringFloatingDock } from "@/components/tutoring/StudentTutoringFloatingDock";
+import { initAdTracking } from "@/lib/analytics/adTracking";
 
 // Secondary photography & public pages (lazy-loaded to keep / lean)
 const HomePage = lazy(() => import("./pages/tech-media/HomePage"));
@@ -23,6 +24,7 @@ const DevelopmentPage = lazy(() => import("./pages/tech-media/DevelopmentPage"))
 const TutoringPage = lazy(() => import("./pages/tech-media/TutoringPage"));
 const ContactPage = lazy(() => import("./pages/tech-media/ContactPage"));
 const PublicInvoicePage = lazy(() => import("./pages/tech-media/PublicInvoicePage"));
+const PrivacyPolicyPage = lazy(() => import("./pages/tech-media/PrivacyPolicyPage"));
 
 // Other portfolios, livestream, admin & NCLEX routes (all lazy-loaded)
 const Portfolio = lazy(() => import("./Portfolio"));
@@ -93,6 +95,10 @@ function RouteFallback() {
 }
 
 function App() {
+  useEffect(() => {
+    initAdTracking();
+  }, []);
+
   return (
     <ThemeProvider defaultTheme="dark">
       <FirebaseAuthProvider>
@@ -121,6 +127,8 @@ function App() {
             <Route path="/tutoring" component={TutoringPage} />
             <Route path="/invoice/:id" component={PublicInvoicePage} />
             <Route path="/contact" component={ContactPage} />
+            <Route path="/privacy" component={PrivacyPolicyPage} />
+            <Route path="/privacy-policy" component={PrivacyPolicyPage} />
             <Route path="/livestream" component={LivestreamPage} />
             <Route path="/live" component={LivestreamPage} />
             <Route path="/extraction" component={ExtractionPage} />

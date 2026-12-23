@@ -1,5 +1,6 @@
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { tryGetFirestoreDb } from "@/lib/firebase";
+import { getLeadAttribution } from "@/lib/analytics/adTracking";
 
 export const MPESA_PAYMENT = {
   method: "Lipa na M-Pesa — Buy Goods & Services",
@@ -61,10 +62,21 @@ export async function submitStudioInquiry(input: {
       userId: input.userId ?? null,
       status: "new",
       createdAt: serverTimestamp(),
+      ...attributionField(),
     });
     return { savedToFirestore: true, id: ref.id };
   } catch {
     return { savedToFirestore: false };
+  }
+}
+
+/** Optional ad attribution (UTM / gclid) captured for this session; omitted when the visitor arrived without ad params. */
+function attributionField(): { attribution?: Record<string, string> } {
+  try {
+    const attribution = getLeadAttribution();
+    return attribution ? { attribution: { ...attribution } } : {};
+  } catch {
+    return {};
   }
 }
 
@@ -102,6 +114,7 @@ export async function submitShootBrief(input: {
       userId: input.userId ?? null,
       status: "new",
       createdAt: serverTimestamp(),
+      ...attributionField(),
     });
     return { savedToFirestore: true, id: ref.id };
   } catch {

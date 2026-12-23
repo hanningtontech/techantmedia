@@ -287,6 +287,17 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
     };
   }
 
+  if (path === "/privacy" || path === "/privacy-policy") {
+    return {
+      title: `Privacy Policy | ${SITE_NAME}`,
+      description:
+        "How TechantMedia in Nairobi, Kenya collects, uses, and protects information submitted through Shoot Briefs, Quick Notes, client accounts, and payments, including analytics and advertising cookies.",
+      path: "/privacy",
+      ogImage,
+      jsonLd: base,
+    };
+  }
+
   if (path === "/portfolio") {
     const desc =
       "Hannington Kuria Njuguna is a technical video specialist and AI data annotator — VFX breakdowns, rotoscoping, color pipelines, and narrative editing for AI video training.";

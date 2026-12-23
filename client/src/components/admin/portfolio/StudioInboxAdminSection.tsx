@@ -34,6 +34,7 @@ import { formatKes, type BillingPrefillDraft } from "@/lib/tech-media/studioBill
 import { AdminPage } from "@/components/admin/shared/AdminPage";
 import { tryGetFirestoreDb } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+import { describeLeadAttribution, type LeadAttribution } from "@/lib/analytics/adTracking";
 import { toast } from "sonner";
 
 type InboxTab = "briefs" | "payments" | "inquiries" | "proofing" | "storage" | "reviews";
@@ -64,6 +65,7 @@ type ShootBriefDoc = {
   inspoPhotos?: { id: string; src: string; alt: string }[];
   status?: string;
   createdAt?: Timestamp;
+  attribution?: LeadAttribution;
 };
 
 type PaymentConfirmationDoc = {
@@ -86,7 +88,33 @@ type StudioInquiryDoc = {
   source?: string;
   status?: string;
   createdAt?: Timestamp;
+  attribution?: LeadAttribution;
 };
+
+/** Compact badge showing which ad / campaign brought an inquiry (Shoot Brief or Quick Note). */
+function AttributionBadge({ attribution }: { attribution?: LeadAttribution }) {
+  const label = describeLeadAttribution(attribution);
+  if (!label || !attribution) return null;
+  const details = [
+    attribution.utm_source ? `source: ${attribution.utm_source}` : "",
+    attribution.utm_medium ? `medium: ${attribution.utm_medium}` : "",
+    attribution.utm_campaign ? `campaign: ${attribution.utm_campaign}` : "",
+    attribution.utm_content ? `content: ${attribution.utm_content}` : "",
+    attribution.utm_term ? `term: ${attribution.utm_term}` : "",
+    attribution.gclid ? "Google Ads click (gclid)" : "",
+    attribution.landing_path ? `landing: ${attribution.landing_path}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <span
+      title={details}
+      className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200"
+    >
+      {label}
+    </span>
+  );
+}
 
 function formatDate(ts?: Timestamp): string {
   if (!ts || typeof ts.toDate !== "function") return "Just now";
@@ -329,6 +357,7 @@ export function StudioInboxAdminSection({ onBuildCustomPackage, onCreateInvoice,
                         >
                           {b.status ?? "new"}
                         </span>
+                        <AttributionBadge attribution={b.attribution} />
                       </div>
                       <p className="mt-1 text-xs text-slate-400">
                         {b.contact} · {formatDate(b.createdAt)}
@@ -539,6 +568,7 @@ export function StudioInboxAdminSection({ onBuildCustomPackage, onCreateInvoice,
                         >
                           {inq.status ?? "new"}
                         </span>
+                        <AttributionBadge attribution={inq.attribution} />
                       </div>
                       <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
                         {inq.contact?.includes("@") ? <Mail className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
