@@ -1,9 +1,15 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Bookmark, Menu, MessageCircle, X } from "lucide-react";
+import { Bookmark, ChevronDown, Menu, MessageCircle, X } from "lucide-react";
 import { BrandMark } from "@/components/tech-media/BrandMark";
 import { TechantLogo } from "@/components/tech-media/BrandIcons";
 import { TalkToUsDialog } from "@/components/tech-media/photography/TalkToUsDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useFirebaseAuth, isClient } from "@/contexts/FirebaseAuthContext";
 import { useInspoOptional } from "@/contexts/InspoContext";
 import { useSiteContent } from "@/contexts/SiteContentContext";
@@ -26,11 +32,10 @@ const navLinkClass = (active: boolean) =>
     active ? "text-white" : "text-zinc-400 hover:text-white",
   );
 
-const secondaryLinkClass = (active: boolean) =>
-  cn(
-    "shrink-0 px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap",
-    active ? "text-zinc-100" : "text-zinc-500 hover:text-zinc-200",
-  );
+/** Secondary / off-page links live inside the desktop "More" menu so the top bar never overflows. */
+const MORE_LINKS = [...SECONDARY_SERVICE_NAV_LINKS, ...OFF_PAGE_NAV_LINKS];
+
+const isLinkActive = (loc: string, href: string) => loc === href || loc.startsWith(`${href}/`);
 
 export function TechMediaNav() {
   const [loc, setLocation] = useLocation();
@@ -46,6 +51,7 @@ export function TechMediaNav() {
 
   const mainLinks = MAIN_LINKS.filter((l) => !("xaiOnly" in l && l.xaiOnly) || xaiPortfolioEnabled);
   const inspoCount = inspo?.count ?? 0;
+  const moreActive = MORE_LINKS.some((l) => isLinkActive(loc, l.href));
 
   return (
     <>
@@ -69,7 +75,7 @@ export function TechMediaNav() {
           </Link>
 
           <nav
-            className="hidden min-w-0 flex-1 items-center gap-1 pl-2 md:flex"
+            className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 lg:flex"
             aria-label="Main"
           >
             {mainLinks.map((l) => {
@@ -92,27 +98,44 @@ export function TechMediaNav() {
               );
             })}
 
-            <span className="mx-2 hidden h-4 w-px shrink-0 bg-white/15 lg:block" aria-hidden />
-
-            {SECONDARY_SERVICE_NAV_LINKS.map((l) => {
-              const active = loc === l.href || loc.startsWith(`${l.href}/`);
-              return (
-                <Link key={l.href} href={l.href} className={cn("hidden lg:inline-flex", secondaryLinkClass(active))}>
-                  {l.label}
-                </Link>
-              );
-            })}
-            {OFF_PAGE_NAV_LINKS.map((l) => {
-              const active = loc === l.href || loc.startsWith(`${l.href}/`);
-              return (
-                <Link key={l.href} href={l.href} className={cn("hidden xl:inline-flex", secondaryLinkClass(active))}>
-                  {l.label}
-                </Link>
-              );
-            })}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger
+                className={cn(
+                  "group ml-1 inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-2 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30 data-[state=open]:text-white",
+                  moreActive ? "text-white" : "text-zinc-400 hover:text-white",
+                )}
+                aria-label="More pages"
+              >
+                More
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={8}
+                className="z-50 min-w-[13rem] rounded-lg border-white/10 bg-[#0b0b0d] p-1.5 text-zinc-200 shadow-xl shadow-black/50"
+              >
+                {MORE_LINKS.map((l) => {
+                  const active = isLinkActive(loc, l.href);
+                  return (
+                    <DropdownMenuItem
+                      key={l.href}
+                      asChild
+                      className={cn(
+                        "cursor-pointer rounded-md px-3 py-2 text-sm focus:bg-white/10 focus:text-white",
+                        active ? "bg-white/5 text-white" : "text-zinc-300",
+                      )}
+                    >
+                      <Link href={l.href} aria-current={active ? "page" : undefined}>
+                        {l.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <div className="hidden shrink-0 items-center gap-2 lg:ml-auto lg:flex">
             <button
               type="button"
               onClick={() => setTalkOpen(true)}
@@ -138,7 +161,7 @@ export function TechMediaNav() {
             )}
           </div>
 
-          <div className="ml-auto flex items-center gap-1.5 md:hidden">
+          <div className="ml-auto flex items-center gap-1.5 lg:hidden">
             {inspoCount > 0 ? (
               <Link
                 href="/inspos"
@@ -169,7 +192,7 @@ export function TechMediaNav() {
         </div>
 
         {open ? (
-          <div className="border-t border-white/10 bg-[#0b0b0d] md:hidden">
+          <div className="border-t border-white/10 bg-[#0b0b0d] lg:hidden">
             <nav className="flex flex-col gap-0.5 p-4" aria-label="Mobile">
               {mainLinks.map((l) => (
                 <Link

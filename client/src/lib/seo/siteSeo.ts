@@ -1,7 +1,13 @@
 import type { SiteBrand } from "@/lib/portfolio/portfolioTypes";
 import { DEFAULT_PHOTO_CATEGORIES } from "@/lib/portfolio/photographyDefaults";
 import { DEFAULT_SITE_CONTENT } from "@/lib/portfolio/siteDefaults";
-import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_OWNER, SITE_URL } from "./constants";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_OWNER,
+  SITE_URL,
+} from "./constants";
 import {
   breadcrumbSchema,
   faqPageSchema,
@@ -58,12 +64,12 @@ function baseBrand(brand?: Partial<SiteBrand>): SiteBrand {
   return { ...d, ...brand };
 }
 
-function defaultStack(brand: SiteBrand, description: string): Record<string, unknown>[] {
+function defaultStack(brand: SiteBrand, _description: string): Record<string, unknown>[] {
   const image = brand.logoUrl || brand.heroImage || DEFAULT_OG_IMAGE;
   return stackSchemas(
-    webSiteSchema(description),
+    webSiteSchema(DEFAULT_SITE_DESCRIPTION),
     organizationSchema({
-      description: brand.tagline,
+      description: DEFAULT_SITE_DESCRIPTION,
       email: brand.email,
       phone: brand.phone,
       image,
@@ -150,13 +156,12 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
 
   if (path === "/" || path === "/photography") {
     // `/` is the photography landing page; `/photography` is the same page, canonicalised to `/`.
-    const desc =
-      "TechantMedia is a Nairobi, Kenya photography & videography studio led by Hannington Kuria Njuguna — weddings, portraits, events, corporate and brand shoots, with TMP FILMS_KE films, galleries, rate cards and M-Pesa booking.";
+    const desc = DEFAULT_SITE_DESCRIPTION;
     return {
       title:
         path === "/"
-          ? `${SITE_NAME} — Photography & Videography in Nairobi, Kenya`
-          : `Photography & Videography in Nairobi | ${SITE_NAME}`,
+          ? `${SITE_NAME} — Photography, Videography, Drone & Livestreaming`
+          : `Photography, Videography & Drone Services in Kenya | ${SITE_NAME}`,
       description: desc,
       path: "/",
       ogImage: DEFAULT_OG_IMAGE,
@@ -169,7 +174,7 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
           image: DEFAULT_OG_IMAGE,
         }),
         serviceSchema({
-          name: "Photography & Videography",
+          name: "Photography, Videography, Drone & Livestreaming Services",
           description: desc,
           path: "/",
         }),
@@ -365,7 +370,7 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
 
   return {
     title: `${SITE_NAME}`,
-    description: brand.tagline,
+    description: DEFAULT_SITE_DESCRIPTION,
     path,
     ogImage,
     jsonLd: base,

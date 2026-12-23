@@ -50,9 +50,13 @@ export function organizationSchema(opts: {
     knowsAbout: [
       "Photography",
       "Videography",
-      "Full-stack web development",
-      "NCLEX tutoring",
-      "AI-assisted software development",
+      "Drone aerial photography and videography",
+      "Real estate photography",
+      "Event livestreaming",
+      "Wedding photography",
+      "Graduation photography",
+      "Portrait photography",
+      "Corporate and commercial photography",
     ],
   };
 }
@@ -121,7 +125,7 @@ export function stackSchemas(...schemas: Record<string, unknown>[]) {
   return schemas;
 }
 
-/** Photography-first local business structured data for the TechantMedia studio (Nairobi, Kenya). */
+/** Photography-first local business structured data for the TechantMedia studio (Narok & Nairobi, Kenya). */
 export function photographyBusinessSchema(opts: {
   description: string;
   email: string;
@@ -142,10 +146,11 @@ export function photographyBusinessSchema(opts: {
     telephone: opts.phone,
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Nairobi",
+      addressLocality: "Narok",
       addressCountry: "KE",
     },
     areaServed: [
+      { "@type": "City", name: "Narok" },
       { "@type": "City", name: "Nairobi" },
       { "@type": "Country", name: "Kenya" },
     ],
@@ -156,13 +161,20 @@ export function photographyBusinessSchema(opts: {
       "Wedding photography",
       "Portrait photography",
       "Event photography",
+      "Graduation photography",
       "Corporate photography",
       "Videography",
       "Event films by TMP FILMS_KE",
+      "Drone aerial photography and videography",
+      "Real estate photography",
+      "Event livestreaming",
     ],
     makesOffer: [
       { "@type": "Offer", itemOffered: { "@type": "Service", name: "Photography" } },
-      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Videography by TMP FILMS_KE" } },
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Videography (TMP FILMS_KE)" } },
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Drone services" } },
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Real estate photography" } },
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Event livestreaming" } },
     ],
   };
 }

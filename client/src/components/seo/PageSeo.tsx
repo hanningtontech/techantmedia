@@ -35,6 +35,8 @@ export function PageSeo({ config }: Props) {
     const url = canonicalUrl(path);
 
     document.title = title;
+    // Drop the static homepage JSON-LD from the HTML shell so route-specific structured data is the only one present.
+    document.getElementById("seo-static-jsonld")?.remove();
     upsertMeta("name", "description", description);
     upsertMeta("name", "robots", noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large");
     upsertLink("canonical", url);

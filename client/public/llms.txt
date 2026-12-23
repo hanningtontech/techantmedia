@@ -1,7 +1,7 @@
 # TechantMedia — public site summary
 # https://techantmedia.com
 
-> TechantMedia is a Kenya-based creative and technology studio led by Hannington Kuria Njuguna. Services: professional photography & videography, full-stack web development, and NCLEX nursing exam tutoring.
+> TechantMedia is a Kenya-based photography and videography studio led by Hannington Kuria Njuguna (Narok & Nairobi, serving Kenya nationwide). Services: photography, videography (TMP FILMS_KE), drone aerials, real estate photography, and event livestreaming — weddings, graduations, portraits, corporate and commercial coverage. Secondary services: full-stack web development and NCLEX tutoring.
 
 ## Public pages
 
