@@ -39,7 +39,6 @@ const NOINDEX_PREFIXES = [
   "/photography/account",
   "/photography/my-gallery",
   "/written-qns",
-  "/livestream",
   "/live",
 ];
 
@@ -52,7 +51,10 @@ const CONTRACT_SLUGS = ["photography-videography", "vixen-release"] as const;
 function isNoindexPath(path: string): boolean {
   const p = path.split("?")[0] ?? path;
   if (p.startsWith("/inspos/") && p !== "/inspos") return true;
-  return NOINDEX_PREFIXES.some((prefix) => p === prefix || p.startsWith(prefix));
+  // "/live" is matched exactly so it does not also noindex /livestream.
+  return NOINDEX_PREFIXES.some((prefix) =>
+    prefix === "/live" ? p === "/live" || p.startsWith("/live/") : p === prefix || p.startsWith(prefix),
+  );
 }
 
 function absUrl(path: string): string {
@@ -270,6 +272,17 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
         serviceSchema({ name: "NCLEX Tutoring", description: desc, path: "/nclex-platform" }),
         faqPageSchema(NCLEX_FAQ),
       ],
+    };
+  }
+
+  if (path === "/livestream") {
+    return {
+      title: "Livestreaming Services for Events | " + SITE_NAME,
+      description:
+        "Live event streaming by TechantMedia in Kenya: weddings, graduations, corporate events, church services, and conferences streamed live for guests anywhere.",
+      path,
+      ogImage,
+      jsonLd: base,
     };
   }
 

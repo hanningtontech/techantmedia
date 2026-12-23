@@ -11,8 +11,8 @@ Disallow: /written-qns
 Disallow: /extraction
 Disallow: /inspos/
 Disallow: /api/
-Disallow: /live
-Disallow: /livestream
+Disallow: /live$
+Disallow: /live/$
 
 # AI / SEO crawlers — disallow entire site (prevents bandwidth spikes)
 User-agent: GPTBot

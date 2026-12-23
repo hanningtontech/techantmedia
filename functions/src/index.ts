@@ -22,6 +22,112 @@ const B2_BUCKET_NAME = defineSecret("B2_BUCKET_NAME");
 /** Primary owner — must match client/src/lib/admin/constants.ts */
 const SUPER_ADMIN_EMAIL = "hanningtonkuria5@gmail.com";
 
+/** Public lead-form endpoints (unauthenticated writes) — rate limited per IP and site-wide. */
+const PUBLIC_STUDIO_PATHS = new Set(["/studio/inquiry", "/studio/shoot-brief", "/studio/payment-confirmation"]);
+const PAYMENT_PURPOSES = new Set(["Booking Deposit", "Shoot Balance", "Gallery Unlock", "Media Storage"]);
+
+function cleanString(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : value == null ? "" : String(value).trim().slice(0, max);
+}
+
+function cleanUserId(value: unknown): string | null {
+  const v = typeof value === "string" ? value.trim() : "";
+  return v ? v.slice(0, 128) : null;
+}
+
+function cleanAttribution(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>).slice(0, 20)) {
+    if (typeof v === "string" && v && /^[A-Za-z0-9_]{1,40}$/.test(k)) out[k] = v.slice(0, 300);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function cleanInspoPhotos(value: unknown): { id: string; src: string; alt: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 40).map((p) => {
+    const o = (p ?? {}) as Record<string, unknown>;
+    return { id: cleanString(o.id, 120), src: cleanString(o.src, 2000), alt: cleanString(o.alt, 300) };
+  });
+}
+
+class StudioValidationError extends Error {}
+
+/** Creates a public studio submission with the Admin SDK (direct client Firestore creates are disabled in rules). */
+async function createStudioSubmission(path: string, body: Record<string, unknown>): Promise<string> {
+  const db = admin.firestore();
+  const attribution = cleanAttribution(body.attribution);
+  let collection = "";
+  let doc: Record<string, unknown> = {};
+
+  if (path === "/studio/inquiry") {
+    const name = cleanString(body.name, 120);
+    const message = cleanString(body.message, 3000);
+    if (!name) throw new StudioValidationError("Please enter your name.");
+    if (!message) throw new StudioValidationError("Please enter a message.");
+    collection = "studioInquiries";
+    doc = {
+      name,
+      contact: cleanString(body.contact, 120),
+      message,
+      source: cleanString(body.source, 60) || "talk-dialog",
+      userId: cleanUserId(body.userId),
+      status: "new",
+    };
+  } else if (path === "/studio/shoot-brief") {
+    const name = cleanString(body.name, 120);
+    const shootType = cleanString(body.shootType, 80);
+    if (!name) throw new StudioValidationError("Please enter your name.");
+    if (!shootType) throw new StudioValidationError("Please choose a shoot type.");
+    collection = "shootBriefs";
+    doc = {
+      name,
+      contact: cleanString(body.contact, 120),
+      shootType,
+      preferredDate: cleanString(body.preferredDate, 80),
+      location: cleanString(body.location, 160),
+      budgetRange: cleanString(body.budgetRange, 80),
+      idea: cleanString(body.idea, 4000),
+      inspoNote: cleanString(body.inspoNote, 1000),
+      inspoPhotos: cleanInspoPhotos(body.inspoPhotos),
+      inspoShareUrl: cleanString(body.inspoShareUrl, 300),
+      userId: cleanUserId(body.userId),
+      status: "new",
+    };
+  } else {
+    const name = cleanString(body.name, 120);
+    const phone = cleanString(body.phone, 40);
+    const mpesaCode = cleanString(body.mpesaCode, 32).toUpperCase();
+    const amountKes = Number(body.amountKes);
+    const purpose = cleanString(body.purpose, 40);
+    if (!name) throw new StudioValidationError("Please enter your name.");
+    if (!phone) throw new StudioValidationError("Please enter your phone number.");
+    if (mpesaCode.length < 4) throw new StudioValidationError("Please enter a valid M-Pesa code.");
+    if (!Number.isFinite(amountKes) || amountKes <= 0) throw new StudioValidationError("Please enter a valid amount.");
+    collection = "paymentConfirmations";
+    doc = {
+      name,
+      phone,
+      amountKes,
+      mpesaCode,
+      purpose: PAYMENT_PURPOSES.has(purpose) ? purpose : "Booking Deposit",
+      notes: cleanString(body.notes, 600),
+      tillNumber: "3062432",
+      businessName: "Techant Media",
+      userId: cleanUserId(body.userId),
+      status: "pending",
+    };
+  }
+
+  if (attribution && collection !== "paymentConfirmations") doc.attribution = attribution;
+  const ref = await db.collection(collection).add({
+    ...doc,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  return ref.id;
+}
+
 type QuizSession = {
   studentId?: string;
   studentName?: string;
@@ -411,13 +517,37 @@ export const api = onRequest(
         (req.method === "GET" && path.startsWith("/public/presentations/")) ||
         (req.method === "GET" && path.startsWith("/public/study-guides/"));
 
+      const isPublicWritePath =
+        req.method === "POST" && (path === "/inspo-boards" || PUBLIC_STUDIO_PATHS.has(path));
+      const isPinRedeemPath = req.method === "POST" && path === "/block-game/sim-pin/redeem";
       const quota = await quotaGuard.checkApiQuota(req, {
         isWrite: req.method !== "GET" && req.method !== "HEAD",
         blockCrawlers: isPublicEgressPath,
+        rateClass: isPublicWritePath ? "public-write" : isPinRedeemPath ? "pin-redeem" : "general",
       });
       if (!quota.ok) {
+        if (quota.retryAfterSeconds) res.set("Retry-After", String(quota.retryAfterSeconds));
         json(res, quota.status, { error: quota.message });
         return;
+      }
+
+      // Public studio lead forms (contact brief, talk-to-us note, M-Pesa payment confirmation).
+      if (req.method === "POST" && PUBLIC_STUDIO_PATHS.has(path)) {
+        if (quotaGuard.isBlockedCrawler(req)) {
+          return json(res, 403, { error: "Automated clients are not permitted on this endpoint." });
+        }
+        // Honeypot: real browsers leave this hidden field empty.
+        const hp = (req.body ?? {}) as Record<string, unknown>;
+        if (typeof hp.website === "string" && hp.website.trim()) {
+          return json(res, 200, { ok: true, id: null });
+        }
+        try {
+          const id = await createStudioSubmission(path, hp);
+          return json(res, 200, { ok: true, id });
+        } catch (e: any) {
+          if (e instanceof StudioValidationError) return json(res, 400, { error: e.message });
+          throw e;
+        }
       }
 
       // Admin accounts (bootstrap owner, list/create password admins)

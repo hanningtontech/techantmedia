@@ -1,5 +1,3 @@
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { tryGetFirestoreDb } from "@/lib/firebase";
 import { getLeadAttribution } from "@/lib/analytics/adTracking";
 
 export const MPESA_PAYMENT = {
@@ -39,6 +37,25 @@ export const BUDGET_RANGES = [
 
 export const INSPO_NOTE_STORAGE_KEY = "techantmedia-inspo-note-v1";
 
+/**
+ * Public lead forms are posted to the rate-limited /api/studio/* endpoints (Cloud Functions),
+ * which write to Firestore with the Admin SDK. Direct client creates are disabled in Firestore rules.
+ */
+async function postStudioSubmission(path: string, payload: Record<string, unknown>): Promise<StudioSubmissionResult> {
+  try {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { savedToFirestore: false };
+    const data = (await res.json().catch(() => ({}))) as { id?: string | null };
+    return { savedToFirestore: true, id: data.id ?? undefined };
+  } catch {
+    return { savedToFirestore: false };
+  }
+}
+
 export type StudioSubmissionResult = {
   savedToFirestore: boolean;
   id?: string;
@@ -51,23 +68,15 @@ export async function submitStudioInquiry(input: {
   source?: string;
   userId?: string | null;
 }): Promise<StudioSubmissionResult> {
-  const db = tryGetFirestoreDb();
-  if (!db) return { savedToFirestore: false };
-  try {
-    const ref = await addDoc(collection(db, "studioInquiries"), {
+  return postStudioSubmission("/api/studio/inquiry", {
       name: input.name.trim().slice(0, 120),
       contact: input.contact.trim().slice(0, 120),
       message: input.message.trim().slice(0, 3000),
       source: (input.source ?? "talk-dialog").slice(0, 60),
       userId: input.userId ?? null,
       status: "new",
-      createdAt: serverTimestamp(),
       ...attributionField(),
-    });
-    return { savedToFirestore: true, id: ref.id };
-  } catch {
-    return { savedToFirestore: false };
-  }
+  });
 }
 
 /** Optional ad attribution (UTM / gclid) captured for this session; omitted when the visitor arrived without ad params. */
@@ -93,10 +102,7 @@ export async function submitShootBrief(input: {
   inspoShareUrl?: string;
   userId?: string | null;
 }): Promise<StudioSubmissionResult> {
-  const db = tryGetFirestoreDb();
-  if (!db) return { savedToFirestore: false };
-  try {
-    const ref = await addDoc(collection(db, "shootBriefs"), {
+  return postStudioSubmission("/api/studio/shoot-brief", {
       name: input.name.trim().slice(0, 120),
       contact: input.contact.trim().slice(0, 120),
       shootType: input.shootType.trim().slice(0, 80),
@@ -113,13 +119,8 @@ export async function submitShootBrief(input: {
       inspoShareUrl: (input.inspoShareUrl ?? "").trim().slice(0, 300),
       userId: input.userId ?? null,
       status: "new",
-      createdAt: serverTimestamp(),
       ...attributionField(),
-    });
-    return { savedToFirestore: true, id: ref.id };
-  } catch {
-    return { savedToFirestore: false };
-  }
+  });
 }
 
 export async function submitPaymentConfirmation(input: {
@@ -131,10 +132,7 @@ export async function submitPaymentConfirmation(input: {
   notes?: string;
   userId?: string | null;
 }): Promise<StudioSubmissionResult> {
-  const db = tryGetFirestoreDb();
-  if (!db) return { savedToFirestore: false };
-  try {
-    const ref = await addDoc(collection(db, "paymentConfirmations"), {
+  return postStudioSubmission("/api/studio/payment-confirmation", {
       name: input.name.trim().slice(0, 120),
       phone: input.phone.trim().slice(0, 40),
       amountKes: Number(input.amountKes),
@@ -145,10 +143,5 @@ export async function submitPaymentConfirmation(input: {
       businessName: MPESA_PAYMENT.businessName,
       userId: input.userId ?? null,
       status: "pending",
-      createdAt: serverTimestamp(),
-    });
-    return { savedToFirestore: true, id: ref.id };
-  } catch {
-    return { savedToFirestore: false };
-  }
+  });
 }

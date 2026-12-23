@@ -423,7 +423,7 @@ service cloud.firestore {
 
     /** Photography studio shoot briefs — public create; admin read/manage. */
     match /shootBriefs/{briefId} {
-      allow create: if request.resource.data.name is string
+      allow create: if false && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
         && request.resource.data.shootType is string
@@ -437,7 +437,7 @@ service cloud.firestore {
 
     /** Direct studio inquiries — public create; admin read/manage. */
     match /studioInquiries/{inquiryId} {
-      allow create: if request.resource.data.name is string
+      allow create: if false && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
         && request.resource.data.message is string
@@ -449,7 +449,7 @@ service cloud.firestore {
 
     /** Client M-Pesa payment confirmations — public create; admin or owning client read. */
     match /paymentConfirmations/{confirmationId} {
-      allow create: if request.resource.data.name is string
+      allow create: if false && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
         && request.resource.data.phone is string

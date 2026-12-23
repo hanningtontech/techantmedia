@@ -33,28 +33,32 @@ const GALLERY_SLUGS = [
 
 const CONTRACT_SLUGS = ["photography-videography", "vixen-release"];
 
-const PATHS = [
-  "/",
-  "/photography",
-  "/development",
-  "/tutoring",
-  "/nclex-platform",
-  "/contact",
-  "/portfolio",
-  "/developer-portfolio",
-  "/photography/contracts",
-  ...GALLERY_SLUGS.map((s) => `/photography/gallery/${s}`),
-  ...CONTRACT_SLUGS.map((s) => `/photography/contracts/${s}`),
+// Photography-first ordering and priorities. Development / NCLEX tutoring stay listed
+// but are secondary (priority 0.3), as is the privacy policy.
+const ENTRIES = [
+  { path: "/", priority: "1.0" },
+  { path: "/photography", priority: "0.9" },
+  { path: "/contact", priority: "0.8" },
+  { path: "/livestream", priority: "0.8" },
+  { path: "/portfolio", priority: "0.7" },
+  { path: "/photography/contracts", priority: "0.7" },
+  ...GALLERY_SLUGS.map((s) => ({ path: `/photography/gallery/${s}`, priority: "0.7" })),
+  ...CONTRACT_SLUGS.map((s) => ({ path: `/photography/contracts/${s}`, priority: "0.6" })),
+  { path: "/privacy", priority: "0.3" },
+  { path: "/development", priority: "0.3" },
+  { path: "/tutoring", priority: "0.3" },
+  { path: "/nclex-platform", priority: "0.3" },
+  { path: "/developer-portfolio", priority: "0.3" },
 ];
 
 const lastmod = new Date().toISOString().slice(0, 10);
 
-const urls = PATHS.map(
-  (p) => `  <url>
+const urls = ENTRIES.map(
+  ({ path: p, priority }) => `  <url>
     <loc>${SITE_URL}${p}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>${p === "/" ? "weekly" : "monthly"}</changefreq>
-    <priority>${p === "/" ? "1.0" : p.includes("/gallery/") ? "0.7" : "0.8"}</priority>
+    <priority>${priority}</priority>
   </url>`,
 ).join("\n");
 
@@ -66,4 +70,4 @@ ${urls}
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, xml, "utf8");
-console.log(`[seo] Wrote ${PATHS.length} URLs to client/public/sitemap.xml`);
+console.log(`[seo] Wrote ${ENTRIES.length} URLs to client/public/sitemap.xml`);
