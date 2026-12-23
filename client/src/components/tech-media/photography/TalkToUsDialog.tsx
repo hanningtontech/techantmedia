@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { trackQuickNoteLead, trackWhatsAppClick } from "@/lib/analytics/adTracking";
 import { MpesaIcon, SocialIcon, WhatsAppIcon } from "@/components/tech-media/BrandIcons";
 
+type NoteChannel = "admin" | "whatsapp";
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,8 +40,8 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
   const [name, setName] = useState(profile?.name || profile?.username || "");
   const [contact, setContact] = useState(user?.email || "");
   const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState<NoteChannel | null>(null);
+  const [sent, setSent] = useState<{ channel: NoteChannel; savedToAdmin: boolean } | null>(null);
   const [copiedField, setCopiedField] = useState<"phone" | "email" | "till" | null>(null);
 
   const whatsappNumber =
@@ -64,15 +66,28 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  /**
+   * Both choices save the note to TechantMedia Admin first, so no inquiry is lost.
+   * "whatsapp" then opens WhatsApp (in the tab opened by the tap) with the note prefilled.
+   */
+  const sendNote = async (channel: NoteChannel) => {
+    if (sending) return;
     if (!name.trim() || !message.trim()) {
       toast.error("Please enter your name and message.");
       return;
     }
-    setSending(true);
+    let waWindow: Window | null = null;
+    if (channel === "whatsapp") {
+      try {
+        waWindow = window.open("", "_blank");
+        if (waWindow) waWindow.opener = null;
+      } catch {
+        waWindow = null;
+      }
+    }
+    setSending(channel);
     try {
-      await submitStudioInquiry({
+      const result = await submitStudioInquiry({
         name,
         contact,
         message,
@@ -80,11 +95,45 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
         userId: user?.uid ?? null,
       });
       trackQuickNoteLead();
-      setSent(true);
-      toast.success("Message sent to the studio.");
+      setSent({ channel, savedToAdmin: result.savedToFirestore });
+
+      const noteWhatsAppUrl = whatsappNumber
+        ? buildWhatsAppUrl(
+            whatsappNumber,
+            `Hi ${brand.name}, I'm ${name.trim()}.${contact.trim() ? ` My contact: ${contact.trim()}.` : ""} ${message.trim()}`,
+          )
+        : "";
+      if (channel === "whatsapp" && noteWhatsAppUrl) {
+        trackWhatsAppClick("talk_to_us_note_continue_whatsapp");
+        if (waWindow && !waWindow.closed) {
+          waWindow.location.href = noteWhatsAppUrl;
+        } else {
+          window.location.href = noteWhatsAppUrl;
+        }
+        toast.success(
+          result.savedToFirestore
+            ? "Note saved with TechantMedia Admin. Opening WhatsApp…"
+            : "Opening WhatsApp with your note…",
+        );
+      } else {
+        if (waWindow && !waWindow.closed) waWindow.close();
+        toast.success(
+          result.savedToFirestore
+            ? "Message sent to TechantMedia Admin."
+            : "Your message could not be saved online. Please send it on WhatsApp.",
+        );
+      }
+    } catch (err) {
+      if (waWindow && !waWindow.closed) waWindow.close();
+      throw err;
     } finally {
-      setSending(false);
+      setSending(null);
     }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void sendNote("admin");
   };
 
   return (
@@ -224,8 +273,21 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   <div className="text-sm">
-                    <p className="font-medium text-white">Thanks — we received your note.</p>
-                    <p className="mt-1 text-zinc-400">We'll get back to you shortly.</p>
+                    <p className="font-medium text-white">
+                      {sent.channel === "whatsapp"
+                        ? "Your note is ready on WhatsApp."
+                        : sent.savedToAdmin
+                          ? "Sent to TechantMedia Admin."
+                          : "We couldn't save your note online."}
+                    </p>
+                    <p className="mt-1 text-zinc-400">
+                      {sent.savedToAdmin
+                        ? "TechantMedia Admin has received your note and we'll get back to you shortly."
+                        : "Please continue on WhatsApp so your message reaches us."}
+                      {sent.channel === "whatsapp" && whatsappNumber
+                        ? " If WhatsApp didn't open, tap Continue on WhatsApp below."
+                        : ""}
+                    </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {whatsappNumber ? (
                         <a
@@ -235,16 +297,17 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() => trackWhatsAppClick("talk_to_us_note_sent")}
                           className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
-                          Also send on WhatsApp
+                          Continue on WhatsApp
                         </a>
                       ) : null}
                       <button
                         type="button"
                         onClick={() => {
-                          setSent(false);
+                          setSent(null);
                           setMessage("");
                         }}
                         className="rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
@@ -281,14 +344,27 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
                   placeholder="Ask about availability, studio rates, or your shoot idea..."
                   className="w-full rounded-md border border-white/15 bg-[#0b0b0d] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-white/40 focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  {sending ? "Sending..." : "Send message"}
-                </button>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="submit"
+                    disabled={sending !== null}
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {sending === "admin" ? "Sending..." : "Send to TechantMedia Admin"}
+                  </button>
+                  {whatsappNumber ? (
+                    <button
+                      type="button"
+                      disabled={sending !== null}
+                      onClick={() => void sendNote("whatsapp")}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-emerald-600/90 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <WhatsAppIcon className="text-[16px]" />
+                      {sending === "whatsapp" ? "Opening WhatsApp..." : "Continue on WhatsApp"}
+                    </button>
+                  ) : null}
+                </div>
               </form>
             )}
           </div>

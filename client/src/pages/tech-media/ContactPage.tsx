@@ -20,6 +20,8 @@ import { LocationIcon, MailIcon, MpesaIcon, PhoneIcon, SocialIcon, WhatsAppIcon 
 import { PHOTOGRAPHY_FOOTER } from "@/lib/tech-media/footerConfig";
 
 /** Pull a KES amount out of a package price label such as "KES 25,000". */
+type BriefChannel = "admin" | "whatsapp";
+
 function parseKesAmount(price: string | undefined): number | undefined {
   if (!price) return undefined;
   const digits = price.replace(/[^\d]/g, "");
@@ -71,10 +73,12 @@ export default function ContactPage() {
   const [inspoNote, setInspoNote] = useState("");
   const [name, setName] = useState(profile?.name || profile?.username || "");
   const [contact, setContact] = useState(user?.email || "");
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<BriefChannel | null>(null);
   const [submittedBrief, setSubmittedBrief] = useState<{
+    channel: BriefChannel;
     whatsappUrl: string | null;
     inspoUrl: string;
+    savedToAdmin: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -106,14 +110,29 @@ export default function ContactPage() {
     return buildWhatsAppUrl(whatsappNumber, lines.join("\n"));
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  /**
+   * Both choices save the brief to TechantMedia Admin first, so no inquiry is lost.
+   * "whatsapp" then opens WhatsApp (in the tab opened by the tap) with the brief prefilled.
+   */
+  const submitBrief = async (channel: BriefChannel) => {
+    if (submitting) return;
     if (!name.trim() || !contact.trim() || !idea.trim()) {
       toast.error("Please fill in your name, contact info, and shoot idea.");
       return;
     }
 
-    setSubmitting(true);
+    // Open the WhatsApp tab synchronously on the tap so mobile browsers don't block it.
+    let waWindow: Window | null = null;
+    if (channel === "whatsapp") {
+      try {
+        waWindow = window.open("", "_blank");
+        if (waWindow) waWindow.opener = null;
+      } catch {
+        waWindow = null;
+      }
+    }
+
+    setSubmitting(channel);
     try {
       let shareUrl = "";
       if (inspo.count > 0) {
@@ -127,7 +146,7 @@ export default function ContactPage() {
         }
       }
 
-      await submitShootBrief({
+      const result = await submitShootBrief({
         name,
         contact,
         shootType,
@@ -147,14 +166,45 @@ export default function ContactPage() {
         valueKes: parseKesAmount(packagePrefill?.price),
       });
 
+      const whatsappUrl = buildBriefWhatsAppUrl(shareUrl);
       setSubmittedBrief({
-        whatsappUrl: buildBriefWhatsAppUrl(shareUrl),
+        channel,
+        whatsappUrl,
         inspoUrl: shareUrl,
+        savedToAdmin: result.savedToFirestore,
       });
-      toast.success("Your shoot brief has been received.");
+
+      if (channel === "whatsapp" && whatsappUrl) {
+        trackWhatsAppClick("contact_brief_continue_whatsapp");
+        if (waWindow && !waWindow.closed) {
+          waWindow.location.href = whatsappUrl;
+        } else {
+          window.location.href = whatsappUrl;
+        }
+        toast.success(
+          result.savedToFirestore
+            ? "Brief saved with TechantMedia Admin. Opening WhatsApp…"
+            : "Opening WhatsApp with your brief…",
+        );
+      } else {
+        if (waWindow && !waWindow.closed) waWindow.close();
+        toast.success(
+          result.savedToFirestore
+            ? "Your shoot brief has been sent to TechantMedia Admin."
+            : "Your shoot brief could not be saved online. Please send it on WhatsApp.",
+        );
+      }
+    } catch (err) {
+      if (waWindow && !waWindow.closed) waWindow.close();
+      throw err;
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submitBrief("admin");
   };
 
   return (
@@ -169,11 +219,28 @@ export default function ContactPage() {
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-400" />
                     <div>
-                      <h2 className="text-xl font-semibold text-white">Shoot brief submitted</h2>
+                      <h2 className="text-xl font-semibold text-white">
+                        {submittedBrief.channel === "whatsapp"
+                          ? "Your brief is ready on WhatsApp"
+                          : submittedBrief.savedToAdmin
+                            ? "Sent to TechantMedia Admin"
+                            : "We couldn't save your brief online"}
+                      </h2>
                       <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                        Thank you, {name}. We have logged your {shootType.toLowerCase()} brief
-                        {inspo.count > 0 ? ` along with ${inspo.count} saved inspo${inspo.count === 1 ? "" : "s"}` : ""}.
-                        For the fastest response, send a copy straight to our WhatsApp below.
+                        Thank you, {name}.{" "}
+                        {submittedBrief.savedToAdmin ? (
+                          <>
+                            TechantMedia Admin has received your {shootType.toLowerCase()} brief
+                            {inspo.count > 0 ? ` along with ${inspo.count} saved inspo${inspo.count === 1 ? "" : "s"}` : ""}.
+                          </>
+                        ) : (
+                          <>Your {shootType.toLowerCase()} brief could not be saved to TechantMedia Admin right now.</>
+                        )}{" "}
+                        {submittedBrief.whatsappUrl
+                          ? submittedBrief.channel === "whatsapp"
+                            ? "If WhatsApp didn't open, tap Continue on WhatsApp below. Your details are already filled in."
+                            : "For the fastest reply, you can also continue the conversation on WhatsApp with your details filled in."
+                          : null}
                       </p>
 
                       <div className="mt-6 flex flex-wrap gap-3">
@@ -186,7 +253,7 @@ export default function ContactPage() {
                             className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-600/90 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
                           >
                             <MessageCircle className="h-4 w-4" />
-                            Send brief on WhatsApp
+                            Continue on WhatsApp
                           </a>
                         ) : null}
                         <button
@@ -435,14 +502,36 @@ export default function ContactPage() {
                   </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[#D4A853] px-6 py-3 text-sm font-semibold text-[#0E1117] shadow-[0_8px_20px_rgba(212,168,83,0.22)] transition hover:bg-[#E0B866] disabled:opacity-50 sm:w-auto"
-                  >
-                    <Send className="h-4 w-4" />
-                    {submitting ? "Submitting brief..." : "Submit shoot brief"}
-                  </button>
+                  <div className="border-t border-white/10 pt-6">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D4A853]">
+                      How would you like to send it?
+                    </p>
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                      Continue the conversation on WhatsApp, or send your brief to TechantMedia Admin. Either way, your
+                      brief is saved with TechantMedia Admin.
+                    </p>
+                    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                      <button
+                        type="submit"
+                        disabled={submitting !== null}
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[#D4A853] px-6 py-3 text-sm font-semibold text-[#0E1117] shadow-[0_8px_20px_rgba(212,168,83,0.22)] transition hover:bg-[#E0B866] disabled:opacity-50 sm:w-auto"
+                      >
+                        <Send className="h-4 w-4" />
+                        {submitting === "admin" ? "Sending to TechantMedia Admin..." : "Send to TechantMedia Admin"}
+                      </button>
+                      {whatsappNumber ? (
+                        <button
+                          type="button"
+                          disabled={submitting !== null}
+                          onClick={() => void submitBrief("whatsapp")}
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-emerald-600/90 px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(5,150,105,0.25)] transition hover:bg-emerald-500 disabled:opacity-50 sm:w-auto"
+                        >
+                          <WhatsAppIcon className="text-[18px]" />
+                          {submitting === "whatsapp" ? "Opening WhatsApp..." : "Continue on WhatsApp"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                   </div>
                 </form>
               )}

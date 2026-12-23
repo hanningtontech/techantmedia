@@ -17,6 +17,9 @@ import { useFirebaseAuth, isClient } from "@/contexts/FirebaseAuthContext";
 import { useInspoOptional } from "@/contexts/InspoContext";
 import { useSiteContent } from "@/contexts/SiteContentContext";
 import { scrollPageToTop } from "@/lib/scrollToTop";
+import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/tech-media/whatsapp";
+import { trackWhatsAppClick } from "@/lib/analytics/adTracking";
+import { WhatsAppIcon } from "@/components/tech-media/BrandIcons";
 import { isRateCardsEnabled } from "@/lib/tech-media/rateCardsEnabled";
 import { listedRateCardGroups } from "@/lib/tech-media/rateCardsVisible";
 import { cn } from "@/lib/utils";
@@ -145,6 +148,13 @@ export default function PhotographyPage() {
     return null;
   })();
 
+  const whatsappNumber =
+    normalizeWhatsAppNumber(photographySettings.whatsappNumber) ||
+    normalizeWhatsAppNumber(brand.phone);
+  const heroWhatsAppUrl = whatsappNumber
+    ? buildWhatsAppUrl(whatsappNumber, `Hi ${brand.name}, I saw your ad and I'd like to inquire about a shoot.`)
+    : "";
+
   const heroActions = (
     <div className="flex flex-wrap items-center gap-3">
       <Link
@@ -153,6 +163,18 @@ export default function PhotographyPage() {
       >
         Describe your shoot
       </Link>
+      {heroWhatsAppUrl ? (
+        <a
+          href={heroWhatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackWhatsAppClick("home_hero")}
+          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-white/25 bg-black/45 px-5 py-3 text-sm font-medium text-white backdrop-blur-sm transition hover:border-white/50 hover:bg-black/65"
+        >
+          <WhatsAppIcon className="text-[18px] text-[#25D366]" aria-hidden />
+          Chat on WhatsApp
+        </a>
+      ) : null}
       <button
         type="button"
         onClick={() => setTalkOpen(true)}
