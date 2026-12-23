@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { AdminLayoutGuide } from "./AdminLayoutGuide";
 
 export type AdminPageWidth = "compact" | "standard" | "wide" | "editor";
-/** `split` = two columns at 1500px+ for top-level section cards */
+/** `split` = two columns at 1400px+ for top-level section cards */
 export type AdminPageLayout = "stack" | "split";
 
 type Props = {
@@ -30,18 +30,18 @@ export function AdminPage({
   actions,
   width = "compact",
   layout = "stack",
-  showLayoutGuide = true,
+  showLayoutGuide = false,
   children,
 }: Props) {
   return (
     <div className="admin-page">
       <div className={cn("admin-content-constrained", widthClass[width])}>
-        <header className="admin-page-header flex flex-wrap items-start justify-between gap-4">
+        <header className="admin-page-header flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="admin-page-title">{title}</h2>
             {description ? <p className="admin-page-desc">{description}</p> : null}
           </div>
-          {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+          {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
         </header>
 
         {showLayoutGuide ? <AdminLayoutGuide /> : null}

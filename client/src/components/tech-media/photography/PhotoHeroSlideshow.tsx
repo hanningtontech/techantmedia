@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeroProgressiveImage } from "@/components/tech-media/photography/HeroProgressiveImage";
 import type { HeroAnimation, PhotoHeroSlide } from "@/lib/portfolio/portfolioTypes";
 import {
-  preloadAllHeroSlides,
-  preloadAllHeroSlidesAsync,
   preloadHeroSlide,
   waitUntilHeroSlidePreviewReady,
 } from "@/lib/portfolio/heroImageCache";
@@ -20,9 +18,9 @@ type Props = {
   actions?: ReactNode;
 };
 
-const SLIDE_HOLD_BASE_MS = 4000;
-const SLIDE_HOLD_JITTER_MS = 1200;
-const FILM_DISSOLVE_S = 1.85;
+const SLIDE_HOLD_BASE_MS = 4500;
+const SLIDE_HOLD_JITTER_MS = 1000;
+const FILM_DISSOLVE_S = 1.25;
 
 function randomHoldMs(): number {
   return SLIDE_HOLD_BASE_MS + Math.floor(Math.random() * SLIDE_HOLD_JITTER_MS);
@@ -39,19 +37,20 @@ function slidesFingerprint(slides: PhotoHeroSlide[]): string {
     .join("|");
 }
 
+// Pure GPU-composited transitions (opacity + transform only — no brightness filter repaints)
 const slideVariants = {
   filmDissolve: {
-    initial: { opacity: 0, scale: 1, filter: "brightness(1.1)" },
-    animate: { opacity: 1, scale: 1, filter: "brightness(1)" },
-    exit: { opacity: 0, scale: 1, filter: "brightness(0.9)" },
+    initial: { opacity: 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
   },
   slide: {
-    initial: { opacity: 0, x: 80 },
+    initial: { opacity: 0, x: 48 },
     animate: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: -80 },
+    exit: { opacity: 0, x: -48 },
   },
   kenburns: {
-    initial: { opacity: 0, scale: 1.08 },
+    initial: { opacity: 0, scale: 1.06 },
     animate: { opacity: 1, scale: 1 },
     exit: { opacity: 0, scale: 1.02 },
   },
@@ -62,8 +61,8 @@ function transitionFor(animation: HeroAnimation, prefersReducedMotion: boolean) 
   if (animation === "filmDissolve") {
     return { duration: FILM_DISSOLVE_S, ease: [0.42, 0.02, 0.58, 1] as const };
   }
-  if (animation === "kenburns") return { duration: 1.2, ease: "easeOut" as const };
-  return { duration: 0.85, ease: "easeOut" as const };
+  if (animation === "kenburns") return { duration: 1.1, ease: "easeOut" as const };
+  return { duration: 0.7, ease: "easeOut" as const };
 }
 
 export function PhotoHeroSlideshow({
@@ -82,37 +81,34 @@ export function PhotoHeroSlideshow({
 
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
+  const touchStartX = useRef<number | null>(null);
   const validSlidesRef = useRef(validSlides);
   validSlidesRef.current = validSlides;
   indexRef.current = index;
 
+  // Progressive warming: prioritize active slide first, then warm only immediate next/prev neighbor
   useEffect(() => {
     if (!slideCount) return;
-    preloadAllHeroSlides(validSlides);
-    void preloadAllHeroSlidesAsync(validSlides);
-  }, [fingerprint, slideCount, validSlides]);
-
-  useEffect(() => {
-    if (slideCount <= 1) return;
     let cancelled = false;
 
-    const warmNeighbors = () => {
+    const warmCurrentThenNeighbors = async () => {
       const list = validSlidesRef.current;
       const i = indexRef.current;
+      const active = list[i];
+      if (active) await preloadHeroSlide(active);
+      if (cancelled || list.length <= 1) return;
+
       const next = list[(i + 1) % list.length];
-      const prev = list[(i - 1 + list.length) % list.length];
       if (next) void preloadHeroSlide(next);
-      if (prev) void preloadHeroSlide(prev);
+      if (list.length > 2) {
+        const prev = list[(i - 1 + list.length) % list.length];
+        if (prev) void preloadHeroSlide(prev);
+      }
     };
 
-    const id = window.setInterval(() => {
-      if (!cancelled) warmNeighbors();
-    }, 2500);
-
-    warmNeighbors();
+    void warmCurrentThenNeighbors();
     return () => {
       cancelled = true;
-      window.clearInterval(id);
     };
   }, [fingerprint, slideCount, index]);
 
@@ -174,17 +170,32 @@ export function PhotoHeroSlideshow({
     };
   }, [fingerprint, slideCount]);
 
+  const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
+    if (touchStartX.current === null || slideCount <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) > 48) {
+      go(delta < 0 ? 1 : -1);
+    }
+  };
+
   if (!slideCount) {
     return (
-      <section className="tm-photo-hero relative flex min-h-[70dvh] w-full items-end bg-[#0c0c12] sm:min-h-[85dvh] lg:min-h-screen">
+      <section className="tm-photo-hero relative flex min-h-[68dvh] w-full items-end bg-[#0c0c12] sm:min-h-[82dvh] lg:min-h-[92dvh]">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative z-10 w-full px-4 pb-12 pt-24 sm:px-8 sm:pb-16 lg:px-12 lg:pb-20"
+          className="relative z-10 w-full px-4 pb-12 pt-20 sm:px-8 sm:pb-16 lg:px-12 lg:pb-20"
         >
           <p className="tm-eyebrow text-orange-400">Visual storytelling</p>
           <h1 className="tm-heading-hero mt-2 max-w-4xl font-bold text-white">{title}</h1>
           <p className="tm-body-lg mt-3 max-w-2xl text-zinc-300 sm:mt-4">{subtitle}</p>
+          {actions ? <div className="pointer-events-auto mt-6 sm:mt-8">{actions}</div> : null}
         </motion.div>
       </section>
     );
@@ -198,7 +209,11 @@ export function PhotoHeroSlideshow({
   const useFilmDissolve = animation === "filmDissolve" && !prefersReducedMotion;
 
   return (
-    <section className="tm-photo-hero relative min-h-[62dvh] w-full overflow-hidden bg-[#0c0c12] sm:min-h-[72dvh] md:min-h-[78dvh] lg:min-h-screen">
+    <section
+      className="tm-photo-hero relative min-h-[66dvh] w-full overflow-hidden bg-[#0c0c12] sm:min-h-[76dvh] md:min-h-[82dvh] lg:min-h-[92dvh]"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       <AnimatePresence initial={false} mode={useFilmDissolve ? "sync" : "wait"}>
         <motion.div
           key={current.id}
@@ -215,25 +230,26 @@ export function PhotoHeroSlideshow({
             alt={current.alt}
             className={imageClass}
             preload
+            priority
           />
         </motion.div>
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#08080c] via-[#08080c]/50 to-black/30" />
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#08080c] via-[#08080c]/45 to-black/25" />
 
-      <div className="relative z-10 flex min-h-[62dvh] flex-col justify-end sm:min-h-[72dvh] md:min-h-[78dvh] lg:min-h-screen">
-        <div className="w-full px-4 pb-8 pt-20 sm:px-6 sm:pb-12 sm:pt-24 md:px-8 lg:px-12 lg:pb-20">
+      <div className="relative z-10 flex min-h-[66dvh] flex-col justify-end sm:min-h-[76dvh] md:min-h-[82dvh] lg:min-h-[92dvh]">
+        <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-20 sm:px-6 sm:pb-14 sm:pt-24 md:px-8 lg:px-12 lg:pb-20">
           {current.caption ? (
-            <p className="tm-eyebrow mb-2 text-orange-300/90">{current.caption}</p>
+            <p className="tm-eyebrow mb-2 text-orange-300/95">{current.caption}</p>
           ) : null}
           <h1 className="tm-heading-hero max-w-5xl font-bold text-white 2xl:max-w-6xl">{title}</h1>
-          <p className="tm-body-lg mt-3 max-w-2xl text-zinc-200 sm:mt-4">{subtitle}</p>
-          {actions ? <div className="pointer-events-auto mt-8">{actions}</div> : null}
+          <p className="tm-body-lg mt-3 max-w-2xl text-zinc-200/95 sm:mt-4">{subtitle}</p>
+          {actions ? <div className="pointer-events-auto mt-6 sm:mt-8">{actions}</div> : null}
         </div>
 
         {slideCount > 1 ? (
           <>
-            <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 gap-2 sm:bottom-8">
+            <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-2 sm:bottom-7">
               {validSlides.map((s, i) => (
                 <button
                   key={s.id}
@@ -247,7 +263,7 @@ export function PhotoHeroSlideshow({
             <button
               type="button"
               aria-label="Previous slide"
-              className="absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-2 text-white backdrop-blur hover:bg-black/60 sm:left-6 sm:flex"
+              className="absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-2.5 text-white backdrop-blur hover:bg-black/60 sm:left-6 sm:flex"
               onClick={() => go(-1)}
             >
               <ChevronLeft size={22} />
@@ -255,7 +271,7 @@ export function PhotoHeroSlideshow({
             <button
               type="button"
               aria-label="Next slide"
-              className="absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-2 text-white backdrop-blur hover:bg-black/60 sm:right-6 sm:flex"
+              className="absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/20 bg-black/40 p-2.5 text-white backdrop-blur hover:bg-black/60 sm:right-6 sm:flex"
               onClick={() => go(1)}
             >
               <ChevronRight size={22} />

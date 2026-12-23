@@ -5,6 +5,9 @@ export const SITE_URL = (
 
 export const SITE_NAME = "TechantMedia";
 export const SITE_OWNER = "Hannington Kuria Njuguna";
-export const DEFAULT_OG_IMAGE =
-  "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1200&q=80&auto=format&fit=crop";
+/** Branded 1200×630 photography-first share image for WhatsApp / Instagram / Google link previews. */
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/brand/og-techantmedia.png`;
+export const DEFAULT_OG_IMAGE_WIDTH = 1200;
+export const DEFAULT_OG_IMAGE_HEIGHT = 630;
+export const DEFAULT_OG_IMAGE_ALT = "TechantMedia — Photography & Videography in Nairobi, Kenya";
 export const DEFAULT_LOCALE = "en_KE";

@@ -1,16 +1,23 @@
 import type { Timestamp } from "firebase/firestore";
+import type { StoragePlanId } from "@/lib/tech-media/storagePlans";
 
 /** Firestore `clientGalleries/{userId}` */
 export interface ClientGalleryMeta {
   userId: string;
   paymentConfirmed: boolean;
+  storagePlan?: StoragePlanId;
+  /** ISO date string (YYYY-MM-DD) when cloud archive expires, or null for lifetime/unset. */
+  archiveExpiresAt?: string | null;
   updatedAt: Timestamp | null;
 }
 
 /** Firestore `clientGalleries/{userId}/photos/{photoId}` */
 export interface ClientGalleryPhoto {
   id: string;
+  /** Full-resolution original (paid HD view + downloads). Never replaced by a compressed variant. */
   src: string;
+  /** Optional lightweight WebP preview (~1600px) used for grid tiles. Falls back to `src`. */
+  previewUrl?: string;
   alt: string;
   width?: number;
   height?: number;

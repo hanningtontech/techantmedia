@@ -12,7 +12,7 @@ import {
   putLivestreamSettings,
   putPortfolioSite,
   putPortfolioXai,
-  setClientGalleryPayment,
+  patchClientGalleryMeta,
   updateSignedContractStatus,
 } from "./contentHandlers.js";
 import {
@@ -143,8 +143,12 @@ export function registerContentRoutes(app: express.Application) {
       await requireAdminWithAnyScope(req, ["photography"]);
       const userId = String(req.params.userId ?? "").trim();
       if (!userId) return res.status(400).json({ error: "Missing userId" });
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      await setClientGalleryPayment(userId, body.paymentConfirmed === true);
+      const body = (req.body ?? {}) as {
+        paymentConfirmed?: unknown;
+        storagePlan?: unknown;
+        archiveExpiresAt?: unknown;
+      };
+      await patchClientGalleryMeta(userId, body);
       return res.json({ ok: true });
     } catch (e) {
       return sendContentError(res, e);

@@ -1,51 +1,55 @@
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { NclexRouteFallback } from "@/components/nclex/NclexRouteFallback";
 import { FirebaseAuthProvider } from "./contexts/FirebaseAuthContext";
 import { SiteContentProvider } from "./contexts/SiteContentContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { GlobalSeo } from "@/components/seo/GlobalSeo";
 import { ScrollToTopOnNavigate } from "@/components/tech-media/ScrollToTopOnNavigate";
-import Portfolio from "./Portfolio";
-import XaiPortfolioPage from "./pages/xai-portfolio/XaiPortfolioPage";
-import XaiPortfolioAdminPage from "./pages/admin/XaiPortfolioAdminPage";
-import HomePage from "./pages/tech-media/HomePage";
 import PhotographyPage from "./pages/tech-media/PhotographyPage";
-import ContractsIndexPage from "./pages/tech-media/ContractsIndexPage";
-import ContractSlugPage from "./pages/tech-media/ContractSlugPage";
-import ClientSignUpPage from "./pages/tech-media/ClientSignUpPage";
-import MyGalleryPage from "./pages/tech-media/MyGalleryPage";
-import GalleryCategoryPage from "./pages/tech-media/GalleryCategoryPage";
-import InsposPage from "./pages/tech-media/InsposPage";
 import { InspoProvider } from "./contexts/InspoContext";
-import DevelopmentPage from "./pages/tech-media/DevelopmentPage";
-import TutoringPage from "./pages/tech-media/TutoringPage";
-import ContactPage from "./pages/tech-media/ContactPage";
-import LivestreamPage from "./pages/livestream/LivestreamPage";
-import NclexTutoringPage from "./pages/NclexTutoringPage";
-import StudentPendingApprovalPage from "./pages/student/nclex/StudentPendingApprovalPage";
-import StudentDisabledPage from "./pages/student/nclex/StudentDisabledPage";
-import StudentDisqualifiedPage from "./pages/student/nclex/StudentDisqualifiedPage";
-import AdminUserManagement from "./pages/tutor/nclex/AdminUserManagement";
-import BulkImport from "./pages/tutor/nclex/BulkImport";
-import AssignQuizzesToStudent from "./pages/tutor/nclex/AssignQuizzesToStudent";
-import AdminCatalogControl from "./pages/tutor/nclex/AdminCatalogControl";
-import QuizManagement from "./pages/tutor/nclex/QuizManagement";
-import QuestionManagement from "./pages/tutor/nclex/QuestionManagement";
-import ReviewDashboard from "./pages/tutor/nclex/ReviewDashboard";
-import StudentPerformance from "./pages/tutor/nclex/StudentPerformance";
-import TutorNCLEXDashboard from "./pages/tutor/nclex/TutorNCLEXDashboard";
-import AdminStudentQuizCatalog from "./pages/tutor/nclex/AdminStudentQuizCatalog";
-import AdminTemplateAnswerKeyPreview from "./pages/tutor/nclex/AdminTemplateAnswerKeyPreview";
-import AdminSendStudentNotification from "./pages/tutor/nclex/AdminSendStudentNotification";
-import AdminNotifications from "./pages/tutor/nclex/AdminNotifications";
-import AdminPresentations from "./pages/tutor/nclex/AdminPresentations";
-import AdminStudyGuides from "./pages/tutor/nclex/AdminStudyGuides";
-import AdminNclexNotes from "./pages/tutor/nclex/AdminNclexNotes";
-import PortfolioAdminPage from "./pages/admin/PortfolioAdminPage";
 import { Route, Switch } from "wouter";
 import { StudentTutoringFloatingDock } from "@/components/tutoring/StudentTutoringFloatingDock";
+
+// Secondary photography & public pages (lazy-loaded to keep / lean)
+const HomePage = lazy(() => import("./pages/tech-media/HomePage"));
+const ContractsIndexPage = lazy(() => import("./pages/tech-media/ContractsIndexPage"));
+const ContractSlugPage = lazy(() => import("./pages/tech-media/ContractSlugPage"));
+const ClientSignUpPage = lazy(() => import("./pages/tech-media/ClientSignUpPage"));
+const MyGalleryPage = lazy(() => import("./pages/tech-media/MyGalleryPage"));
+const GalleryCategoryPage = lazy(() => import("./pages/tech-media/GalleryCategoryPage"));
+const InsposPage = lazy(() => import("./pages/tech-media/InsposPage"));
+const DevelopmentPage = lazy(() => import("./pages/tech-media/DevelopmentPage"));
+const TutoringPage = lazy(() => import("./pages/tech-media/TutoringPage"));
+const ContactPage = lazy(() => import("./pages/tech-media/ContactPage"));
+const PublicInvoicePage = lazy(() => import("./pages/tech-media/PublicInvoicePage"));
+
+// Other portfolios, livestream, admin & NCLEX routes (all lazy-loaded)
+const Portfolio = lazy(() => import("./Portfolio"));
+const XaiPortfolioPage = lazy(() => import("./pages/xai-portfolio/XaiPortfolioPage"));
+const XaiPortfolioAdminPage = lazy(() => import("./pages/admin/XaiPortfolioAdminPage"));
+const PortfolioAdminPage = lazy(() => import("./pages/admin/PortfolioAdminPage"));
+const LivestreamPage = lazy(() => import("./pages/livestream/LivestreamPage"));
+const NclexTutoringPage = lazy(() => import("./pages/NclexTutoringPage"));
+const StudentPendingApprovalPage = lazy(() => import("./pages/student/nclex/StudentPendingApprovalPage"));
+const StudentDisabledPage = lazy(() => import("./pages/student/nclex/StudentDisabledPage"));
+const StudentDisqualifiedPage = lazy(() => import("./pages/student/nclex/StudentDisqualifiedPage"));
+const AdminUserManagement = lazy(() => import("./pages/tutor/nclex/AdminUserManagement"));
+const BulkImport = lazy(() => import("./pages/tutor/nclex/BulkImport"));
+const AssignQuizzesToStudent = lazy(() => import("./pages/tutor/nclex/AssignQuizzesToStudent"));
+const AdminCatalogControl = lazy(() => import("./pages/tutor/nclex/AdminCatalogControl"));
+const QuizManagement = lazy(() => import("./pages/tutor/nclex/QuizManagement"));
+const QuestionManagement = lazy(() => import("./pages/tutor/nclex/QuestionManagement"));
+const ReviewDashboard = lazy(() => import("./pages/tutor/nclex/ReviewDashboard"));
+const StudentPerformance = lazy(() => import("./pages/tutor/nclex/StudentPerformance"));
+const TutorNCLEXDashboard = lazy(() => import("./pages/tutor/nclex/TutorNCLEXDashboard"));
+const AdminStudentQuizCatalog = lazy(() => import("./pages/tutor/nclex/AdminStudentQuizCatalog"));
+const AdminTemplateAnswerKeyPreview = lazy(() => import("./pages/tutor/nclex/AdminTemplateAnswerKeyPreview"));
+const AdminSendStudentNotification = lazy(() => import("./pages/tutor/nclex/AdminSendStudentNotification"));
+const AdminNotifications = lazy(() => import("./pages/tutor/nclex/AdminNotifications"));
+const AdminPresentations = lazy(() => import("./pages/tutor/nclex/AdminPresentations"));
+const AdminStudyGuides = lazy(() => import("./pages/tutor/nclex/AdminStudyGuides"));
+const AdminNclexNotes = lazy(() => import("./pages/tutor/nclex/AdminNclexNotes"));
 
 const QuizResults = lazy(() => import("./pages/student/nclex/QuizResults"));
 const StudentNCLEXDashboard = lazy(() => import("./pages/student/nclex/StudentNCLEXDashboard"));
@@ -76,6 +80,18 @@ const PlayerSessionAnalysisPage = lazy(() => import("./pages/game/PlayerSessionA
 const BlockGamePlayersAnalysisPage = lazy(() => import("./pages/admin/BlockGamePlayersAnalysisPage"));
 const WrittenQnsPage = lazy(() => import("./pages/WrittenQnsPage"));
 
+function RouteFallback() {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-[#08080c] text-zinc-400"
+      role="status"
+      aria-label="Loading page"
+    >
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-orange-500" />
+    </div>
+  );
+}
+
 function App() {
   return (
     <ThemeProvider defaultTheme="dark">
@@ -86,13 +102,13 @@ function App() {
         <GlobalSeo />
         <TooltipProvider>
           <Toaster />
-          <Suspense fallback={<NclexRouteFallback />}>
+          <Suspense fallback={<RouteFallback />}>
           <Switch>
             <Route path="/written-qns/:step" component={WrittenQnsPage} />
             <Route path="/written-qns" component={WrittenQnsPage} />
             <Route path="/admin/block-game/players" component={BlockGamePlayersAnalysisPage} />
             <Route path="/admin/portfolio" component={XaiPortfolioAdminPage} />
-            <Route path="/admin" component={PortfolioAdminPage} />
+            <Route path="/admin">{() => <PortfolioAdminPage />}</Route>
             <Route path="/photography/contracts/:slug" component={ContractSlugPage} />
             <Route path="/photography/contracts" component={ContractsIndexPage} />
             <Route path="/photography/gallery/:slug" component={GalleryCategoryPage} />
@@ -103,6 +119,7 @@ function App() {
             <Route path="/inspos" component={InsposPage} />
             <Route path="/development" component={DevelopmentPage} />
             <Route path="/tutoring" component={TutoringPage} />
+            <Route path="/invoice/:id" component={PublicInvoicePage} />
             <Route path="/contact" component={ContactPage} />
             <Route path="/livestream" component={LivestreamPage} />
             <Route path="/live" component={LivestreamPage} />
@@ -154,7 +171,7 @@ function App() {
             <Route path="/student/nclex/tutoring/:sessionId" component={StudentTutoringSessionDetail} />
             <Route path="/student/nclex/dashboard" component={StudentNCLEXDashboard} />
             <Route path="/student/nclex" component={StudentNclexHub} />
-            <Route path="/" component={HomePage} />
+            <Route path="/" component={PhotographyPage} />
             <Route component={HomePage} />
           </Switch>
           <StudentTutoringFloatingDock />

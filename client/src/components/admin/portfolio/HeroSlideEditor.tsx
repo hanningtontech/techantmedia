@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { AdminSection } from "@/components/admin/portfolio/AdminSection";
 import { PortfolioImageUpload } from "@/components/admin/portfolio/PortfolioImageUpload";
+import { imageVariantsFor } from "@/lib/imageVariants";
 import type { ListItemAccent } from "@/lib/admin/listItemAccent";
 import { LIST_ITEM_ACCENT_CLASS } from "@/lib/admin/listItemAccent";
 import type { HeroAnimation, PhotoHeroSlide } from "@/lib/portfolio/portfolioTypes";
@@ -76,7 +77,9 @@ export function HeroSlideEditor({
             previewSize="large"
             value={slide.src}
             onChange={(src) => {
-              onChange({ src });
+              // Auto-fill the LQ placeholder with the generated WebP thumbnail when none is set.
+              const autoLq = src.trim() && !slide.srcLq.trim() ? imageVariantsFor(src).thumbUrl : undefined;
+              onChange(autoLq ? { src, srcLq: autoLq } : { src });
               if (!src.trim()) onPersistSlidePatch?.({ src: "" });
             }}
             hint="Full hero: 1920×1080 or larger, 16:9, sRGB. Shown after LQ with a smooth fade."

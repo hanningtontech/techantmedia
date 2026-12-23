@@ -7,6 +7,7 @@ import {
   faqPageSchema,
   organizationSchema,
   personSchema,
+  photographyBusinessSchema,
   profilePageSchema,
   serviceSchema,
   stackSchemas,
@@ -147,38 +148,32 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
 
   const base = defaultStack(brand, brand.tagline);
 
-  if (path === "/") {
+  if (path === "/" || path === "/photography") {
+    // `/` is the photography landing page; `/photography` is the same page, canonicalised to `/`.
     const desc =
-      "TechantMedia is a Kenya-based creative and technology studio for photography, videography, full-stack development, and NCLEX tutoring — led by Hannington Kuria Njuguna.";
+      "TechantMedia is a Nairobi, Kenya photography & videography studio led by Hannington Kuria Njuguna — weddings, portraits, events, corporate and brand shoots, with TMP FILMS_KE films, galleries, rate cards and M-Pesa booking.";
     return {
-      title: `${SITE_NAME} — Photography, Development & NCLEX Tutoring`,
+      title:
+        path === "/"
+          ? `${SITE_NAME} — Photography & Videography in Nairobi, Kenya`
+          : `Photography & Videography in Nairobi | ${SITE_NAME}`,
       description: desc,
       path: "/",
-      ogImage,
-      jsonLd: [...base, faqPageSchema(HOME_FAQ)],
-    };
-  }
-
-  if (path === "/photography") {
-    const desc =
-      "TechantMedia photography and videography covers weddings, corporate, studio, and brand work with published galleries, rate cards, and online contracts.";
-    return {
-      title: `Photography & Videography | ${SITE_NAME}`,
-      description: desc,
-      path,
-      ogImage,
+      ogImage: DEFAULT_OG_IMAGE,
       jsonLd: [
         ...base,
+        photographyBusinessSchema({
+          description: desc,
+          email: brand.email,
+          phone: brand.phone,
+          image: DEFAULT_OG_IMAGE,
+        }),
         serviceSchema({
           name: "Photography & Videography",
           description: desc,
-          path,
+          path: "/",
         }),
         faqPageSchema(PHOTO_FAQ),
-        breadcrumbSchema([
-          { name: "Home", path: "/" },
-          { name: "Photography", path },
-        ]),
       ],
     };
   }
@@ -277,10 +272,18 @@ export function getSeoForPath(pathname: string, brandInput?: Partial<SiteBrand>)
     return {
       title: `Contact | ${SITE_NAME}`,
       description:
-        "Contact TechantMedia for photography, videography, web development, or NCLEX tutoring — email, phone, and project inquiries for Kenya and international clients.",
+        "Contact TechantMedia in Nairobi, Kenya to plan your photography or videography shoot — weddings, portraits, events, corporate and TMP FILMS_KE films. Email, phone and WhatsApp inquiries welcome.",
       path,
       ogImage,
-      jsonLd: base,
+      jsonLd: [
+        ...base,
+        photographyBusinessSchema({
+          description: "TechantMedia photography & videography studio in Nairobi, Kenya.",
+          email: brand.email,
+          phone: brand.phone,
+          image: DEFAULT_OG_IMAGE,
+        }),
+      ],
     };
   }
 

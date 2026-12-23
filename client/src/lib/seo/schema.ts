@@ -120,3 +120,49 @@ export function profilePageSchema(path: string, description: string) {
 export function stackSchemas(...schemas: Record<string, unknown>[]) {
   return schemas;
 }
+
+/** Photography-first local business structured data for the TechantMedia studio (Nairobi, Kenya). */
+export function photographyBusinessSchema(opts: {
+  description: string;
+  email: string;
+  phone: string;
+  image?: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": ["PhotographyBusiness", "LocalBusiness"],
+    "@id": `${SITE_URL}/#photography-business`,
+    name: SITE_NAME,
+    alternateName: "Techant Media",
+    url: SITE_URL,
+    description: opts.description,
+    image: opts.image,
+    logo: `${SITE_URL}/brand/techantmedia-logo.png`,
+    email: opts.email,
+    telephone: opts.phone,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Nairobi",
+      addressCountry: "KE",
+    },
+    areaServed: [
+      { "@type": "City", name: "Nairobi" },
+      { "@type": "Country", name: "Kenya" },
+    ],
+    founder: { "@type": "Person", name: SITE_OWNER },
+    parentOrganization: { "@id": `${SITE_URL}/#organization` },
+    sameAs: ["https://www.youtube.com/@techantmedia"],
+    knowsAbout: [
+      "Wedding photography",
+      "Portrait photography",
+      "Event photography",
+      "Corporate photography",
+      "Videography",
+      "Event films by TMP FILMS_KE",
+    ],
+    makesOffer: [
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Photography" } },
+      { "@type": "Offer", itemOffered: { "@type": "Service", name: "Videography by TMP FILMS_KE" } },
+    ],
+  };
+}

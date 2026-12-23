@@ -1,5 +1,6 @@
 import { tryGetFirebaseAuth } from "@/lib/firebase";
 import type { PortfolioImageUploadProgress } from "@/lib/portfolio/portfolioImages";
+import { prepareClientGalleryPreview, rememberImageVariants } from "@/lib/imageVariants";
 
 const IMAGE_EXT = /\.(png|jpg|jpeg|gif|webp)$/i;
 
@@ -38,6 +39,31 @@ export async function uploadClientGalleryImage(
   const uploadId = `${Date.now().toString(36)}_${rnd}`;
   const url = `/api/b2/client-gallery-images/${encodeURIComponent(clientUserId)}/${encodeURIComponent(uploadId)}`;
 
+  // Keep the ORIGINAL full-resolution file for paid HD / ZIP downloads.
+  const originalUrl = await uploadClientGalleryFile(clientUserId, file, idToken, uploadId, onProgress);
+  // Additionally store a lightweight WebP preview for grid tiles (best effort).
+  try {
+    const preview = await prepareClientGalleryPreview(file);
+    if (preview) {
+      const previewUploadId = `${uploadId}_preview`;
+      const previewUrl = await uploadClientGalleryFile(clientUserId, preview, idToken, previewUploadId);
+      rememberImageVariants(originalUrl, { previewUrl, thumbUrl: previewUrl });
+    }
+  } catch {
+    /* preview is optional; tiles fall back to the original */
+  }
+  return originalUrl;
+}
+
+function uploadClientGalleryFile(
+  clientUserId: string,
+  file: File,
+  idToken: string,
+  uploadId: string,
+  onProgress?: (progress: PortfolioImageUploadProgress) => void,
+): Promise<string> {
+  const name = (file.name || "image.png").trim() || "image.png";
+  const url = `/api/b2/client-gallery-images/${encodeURIComponent(clientUserId)}/${encodeURIComponent(uploadId)}`;
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
 

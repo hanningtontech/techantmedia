@@ -1,227 +1,217 @@
 import { Link, useLocation } from "wouter";
 import { useSiteContent } from "@/contexts/SiteContentContext";
-import { RateCardFooterLinks } from "@/components/tech-media/RateCardFooterLinks";
 import { isPhotographyMediaPath, RATE_CARDS_PAGE_HREF } from "@/lib/tech-media/routes";
 import { isRateCardsEnabled } from "@/lib/tech-media/rateCardsEnabled";
-import {
-  GENERAL_FOOTER,
-  PHOTOGRAPHY_FOOTER,
-  telHref,
-} from "@/lib/tech-media/footerConfig";
+import { GENERAL_FOOTER, PHOTOGRAPHY_FOOTER, telHref } from "@/lib/tech-media/footerConfig";
+import { MPESA_PAYMENT } from "@/lib/tech-media/studioSubmissions";
+import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/tech-media/whatsapp";
 import type { SiteSocialLink } from "@/lib/portfolio/portfolioTypes";
 import { useXaiPortfolioPublicEnabled } from "@/hooks/useXaiPortfolioPublicEnabled";
-import { Github, Instagram, Linkedin, Mail, Phone, Youtube } from "lucide-react";
-
-const ICONS: Record<string, typeof Instagram> = {
-  Instagram,
-  YouTube: Youtube,
-  LinkedIn: Linkedin,
-  GitHub: Github,
-};
-
-function TikTokIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.77 1.52V6.76a4.85 4.85 0 0 1-1-.07z" />
-    </svg>
-  );
-}
+import {
+  MailIcon,
+  MpesaIcon,
+  PhoneIcon,
+  SocialIcon,
+  TechantLogo,
+  TmpFilmsSignature,
+  WhatsAppIcon,
+} from "@/components/tech-media/BrandIcons";
 
 function resolvePhotoSocials(cmsSocials: SiteSocialLink[]): SiteSocialLink[] {
   const byLabel = new Map(cmsSocials.map((s) => [s.label.toLowerCase(), s]));
-  return PHOTOGRAPHY_FOOTER.socialOrder.map((label) => {
-    const fromCms = byLabel.get(label.toLowerCase());
-    if (fromCms?.href) return fromCms;
-    return PHOTOGRAPHY_FOOTER.defaultSocials.find((d) => d.label === label) ?? { label, href: "#" };
-  });
+  return PHOTOGRAPHY_FOOTER.socialOrder
+    .map((label) => {
+      const fromCms = byLabel.get(label.toLowerCase());
+      if (fromCms?.href) return fromCms;
+      return PHOTOGRAPHY_FOOTER.defaultSocials.find((d) => d.label === label);
+    })
+    .filter((s): s is SiteSocialLink => Boolean(s && s.href && s.href !== "#"));
+}
+
+const headingClass = "text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500";
+const linkClass = "text-sm text-zinc-400 transition-colors hover:text-white";
+
+function waHref(raw: string): string | null {
+  const n = normalizeWhatsAppNumber(raw);
+  if (!n) return null;
+  const digits = n.startsWith("0") ? `254${n.slice(1)}` : n;
+  return `https://wa.me/${digits}`;
 }
 
 function PhotographyMediaFooter({
   brandName,
   brandTagline,
+  brandPhone,
+  whatsappNumber,
   cmsSocials,
   rateCardsEnabled,
 }: {
   brandName: string;
   brandTagline: string;
+  brandPhone: string;
+  whatsappNumber: string;
   cmsSocials: SiteSocialLink[];
   rateCardsEnabled: boolean;
 }) {
   const socials = resolvePhotoSocials(cmsSocials);
+  const phone = PHOTOGRAPHY_FOOTER.phones[0] || brandPhone;
+  const email = PHOTOGRAPHY_FOOTER.emails[0];
+  const wa = waHref(whatsappNumber || brandPhone || phone);
 
   return (
-    <footer className="tech-media-footer border-t border-white/10 bg-[#06060a]">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className={`grid gap-8 md:grid-cols-2 ${rateCardsEnabled ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
-          <div>
-            <p className="text-lg font-semibold text-white">{brandName}</p>
-            <p className="mt-2 max-w-xs text-sm text-zinc-400">{brandTagline}</p>
+    <footer className="tech-media-footer border-t border-white/10 bg-[#0b0b0d]">
+      <div className="mx-auto max-w-7xl px-4 pb-16 pt-14 sm:px-6 sm:pb-8 md:pb-8 lg:px-8 lg:pt-20">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-5">
+            <Link href="/" className="inline-flex items-center gap-3 text-lg font-semibold tracking-tight text-white hover:text-zinc-200">
+              <TechantLogo className="h-11 w-11" />
+              {brandName}
+            </Link>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">
+              {brandTagline?.trim() || "Photography & videography in Nairobi, Kenya."}
+            </p>
+            <div className="mt-3 flex items-center">
+              <TmpFilmsSignature className="h-4" />
+            </div>
+            {socials.length ? (
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {socials.map((s) => (
+                  <li key={s.label}>
+                    <a
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={s.label}
+                      title={s.label}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#161B26] text-[18px] text-zinc-300 transition-colors hover:border-[#D4A853]/50 hover:text-[#D4A853]"
+                    >
+                      <SocialIcon label={s.label} href={s.href} />
+                      <span className="sr-only">{s.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
 
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Services</p>
-            <ul className="mt-4 space-y-2 text-sm text-zinc-400">
-              <li>
-                <Link href="/photography" className="transition-colors hover:text-orange-400">
-                  Photography & Video
-                </Link>
-              </li>
+          <nav className="lg:col-span-3" aria-label="Studio">
+            <p className={headingClass}>Studio</p>
+            <ul className="mt-4 space-y-3">
+              <li><Link href="/" className={linkClass}>Photography</Link></li>
+              <li><Link href="/inspos" className={linkClass}>Inspos</Link></li>
               {rateCardsEnabled ? (
+                <li><Link href={RATE_CARDS_PAGE_HREF} className={linkClass}>Packages</Link></li>
+              ) : null}
+              <li><Link href="/photography/my-gallery" className={linkClass}>Client Gallery</Link></li>
+              <li><Link href="/contact" className={linkClass}>Book a Shoot</Link></li>
+            </ul>
+          </nav>
+
+          <div className="lg:col-span-4">
+            <p className={headingClass}>Contact</p>
+            <ul className="mt-4 space-y-3">
+              {phone ? (
                 <li>
-                  <Link href={RATE_CARDS_PAGE_HREF} className="transition-colors hover:text-orange-400">
-                    Rate card & packages
-                  </Link>
+                  <a href={telHref(phone)} className={`inline-flex items-center gap-2.5 ${linkClass}`}>
+                    <PhoneIcon className="text-[15px] text-zinc-500" />
+                    {phone}
+                  </a>
+                </li>
+              ) : null}
+              {email ? (
+                <li>
+                  <a href={`mailto:${email}`} className={`inline-flex items-center gap-2.5 ${linkClass}`}>
+                    <MailIcon className="text-[15px] text-zinc-500" />
+                    {email}
+                  </a>
+                </li>
+              ) : null}
+              {wa ? (
+                <li>
+                  <a href={wa} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2.5 ${linkClass}`}>
+                    <WhatsAppIcon className="text-[16px] text-[#25D366]" />
+                    WhatsApp us
+                  </a>
                 </li>
               ) : null}
               <li>
-                <Link href="/photography/contracts" className="transition-colors hover:text-orange-400">
-                  Contracts & releases
+                <Link href="/?panel=payments" className={`inline-flex items-center gap-2.5 ${linkClass}`}>
+                  <MpesaIcon className="text-[18px]" />
+                  <span>
+                    M-Pesa Till <span className="tabular-nums text-zinc-200">{MPESA_PAYMENT.tillNumber}</span> · {MPESA_PAYMENT.businessName}
+                  </span>
                 </Link>
               </li>
             </ul>
           </div>
-
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Contact</p>
-            <ul className="mt-4 space-y-3 text-sm">
-              {PHOTOGRAPHY_FOOTER.phones.map((phone) => (
-                <li key={phone}>
-                  <a
-                    href={telHref(phone)}
-                    className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-teal-400"
-                  >
-                    <Phone size={16} className="shrink-0 text-teal-400/80" aria-hidden />
-                    <span>{phone}</span>
-                  </a>
-                </li>
-              ))}
-              {PHOTOGRAPHY_FOOTER.emails.map((email) => (
-                <li key={email}>
-                  <a
-                    href={`mailto:${email}`}
-                    className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-orange-400"
-                  >
-                    <Mail size={16} className="shrink-0 text-orange-400/80" aria-hidden />
-                    <span>{email}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {socials.map((s) => {
-                const Icon = ICONS[s.label];
-                return (
-                  <a
-                    key={s.label}
-                    href={s.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-400 transition-all hover:scale-110 hover:border-orange-500/50 hover:text-orange-400"
-                    aria-label={s.label}
-                  >
-                    {s.label === "TikTok" ? (
-                      <TikTokIcon className="h-4 w-4" />
-                    ) : Icon ? (
-                      <Icon size={16} />
-                    ) : (
-                      <span className="text-[10px] font-bold">{s.label.slice(0, 2)}</span>
-                    )}
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-
-          {rateCardsEnabled ? (
-            <div className="lg:col-span-1">
-              <RateCardFooterLinks />
-            </div>
-          ) : null}
         </div>
 
-        <p className="mt-10 border-t border-white/10 pt-8 text-center text-xs text-zinc-600">
-          © {new Date().getFullYear()} {brandName}. All rights reserved.
-        </p>
+        <div className="mt-12 border-t border-white/10 pt-6 text-xs text-zinc-500">
+          © {new Date().getFullYear()} {brandName}
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function GeneralFooter() {
+  const { content } = useSiteContent();
+  const { brand } = content;
+  const xaiPortfolioEnabled = useXaiPortfolioPublicEnabled();
+
+  return (
+    <footer className="tech-media-footer border-t border-white/10 bg-[#0b0b0d]">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-5">
+            <Link href="/" className="text-lg font-semibold tracking-tight text-white hover:text-zinc-200">
+              {brand.name}
+            </Link>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">{brand.tagline}</p>
+          </div>
+          <nav className="lg:col-span-3" aria-label="Pages">
+            <p className={headingClass}>Explore</p>
+            <ul className="mt-4 space-y-3">
+              <li><Link href="/" className={linkClass}>Photography</Link></li>
+              <li><Link href="/development" className={linkClass}>Development</Link></li>
+              <li><Link href="/tutoring" className={linkClass}>NCLEX Tutoring</Link></li>
+              {xaiPortfolioEnabled ? <li><Link href="/portfolio" className={linkClass}>Video Portfolio</Link></li> : null}
+            </ul>
+          </nav>
+          <div className="lg:col-span-4">
+            <p className={headingClass}>Contact</p>
+            <ul className="mt-4 space-y-3">
+              <li><a href={telHref(GENERAL_FOOTER.phone)} className={linkClass}>{GENERAL_FOOTER.phone}</a></li>
+              <li><a href={`mailto:${GENERAL_FOOTER.email}`} className={linkClass}>{GENERAL_FOOTER.email}</a></li>
+            </ul>
+          </div>
+        </div>
+        <div className="mt-12 border-t border-white/10 pt-6 text-xs text-zinc-500">
+          © {new Date().getFullYear()} {brand.name}
+        </div>
       </div>
     </footer>
   );
 }
 
 export function TechMediaFooter() {
-  const [location] = useLocation();
+  const [loc] = useLocation();
   const { content } = useSiteContent();
-  const { brand } = content;
+  const { brand, photographySettings } = content;
+  const rateCardsEnabled = isRateCardsEnabled(photographySettings);
 
-  if (isPhotographyMediaPath(location)) {
+  if (isPhotographyMediaPath(loc)) {
     return (
       <PhotographyMediaFooter
         brandName={brand.name}
         brandTagline={brand.tagline}
+        brandPhone={brand.phone}
+        whatsappNumber={photographySettings.whatsappNumber}
         cmsSocials={brand.socials}
-        rateCardsEnabled={isRateCardsEnabled(content.photographySettings)}
+        rateCardsEnabled={rateCardsEnabled}
       />
     );
   }
 
-  const githubHref =
-    brand.socials.find((s) => s.label.toLowerCase() === "github")?.href || GENERAL_FOOTER.githubHref;
-  const xaiPortfolioEnabled = useXaiPortfolioPublicEnabled();
-
-  return (
-    <footer className="tech-media-footer border-t border-white/10 bg-[#06060a]">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="text-lg font-semibold text-white">{brand.name}</p>
-          </div>
-
-          <ul className="flex flex-col gap-3 text-sm">
-            {xaiPortfolioEnabled ? (
-              <li>
-                <Link
-                  href="/portfolio"
-                  className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-cyan-400"
-                >
-                  Video portfolio (xAI application)
-                </Link>
-              </li>
-            ) : null}
-            <li>
-              <a
-                href={telHref(GENERAL_FOOTER.phone)}
-                className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-teal-400"
-              >
-                <Phone size={16} className="shrink-0 text-teal-400/80" aria-hidden />
-                <span>{GENERAL_FOOTER.phone}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                href={`mailto:${GENERAL_FOOTER.email}`}
-                className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-orange-400"
-              >
-                <Mail size={16} className="shrink-0 text-orange-400/80" aria-hidden />
-                <span>{GENERAL_FOOTER.email}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                href={githubHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 text-zinc-400 transition-colors hover:text-white"
-              >
-                <Github size={16} className="shrink-0" aria-hidden />
-                <span>GitHub</span>
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <p className="mt-8 border-t border-white/10 pt-6 text-center text-xs text-zinc-600">
-          © {new Date().getFullYear()} {brand.name}. All rights reserved.
-        </p>
-      </div>
-    </footer>
-  );
+  return <GeneralFooter />;
 }

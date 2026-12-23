@@ -10,7 +10,9 @@ import {
 } from "firebase/firestore";
 import { apiFetch } from "@/lib/api/authenticatedFetch";
 import { tryGetFirestoreDb } from "@/lib/firebase";
+import { fromMediaCdnUrl, toMediaCdnUrl } from "@/lib/mediaCdn";
 import type { ClientGalleryMeta, ClientGalleryPhoto } from "@/lib/clientGallery/clientGalleryTypes";
+import { isStoragePlanId, type StoragePlanId } from "@/lib/tech-media/storagePlans";
 
 const GALLERIES = "clientGalleries";
 const PHOTOS = "photos";
@@ -32,7 +34,10 @@ function photosCol(userId: string) {
 function mapPhoto(id: string, data: Record<string, unknown>): ClientGalleryPhoto {
   return {
     id,
-    src: typeof data.src === "string" ? data.src : "",
+    src: toMediaCdnUrl(typeof data.src === "string" ? data.src : ""),
+    ...(typeof data.previewUrl === "string" && data.previewUrl.trim()
+      ? { previewUrl: toMediaCdnUrl(data.previewUrl.trim()) }
+      : {}),
     alt: typeof data.alt === "string" ? data.alt : "",
     width: typeof data.width === "number" ? data.width : undefined,
     height: typeof data.height === "number" ? data.height : undefined,
@@ -50,6 +55,8 @@ export async function getClientGalleryMeta(userId: string): Promise<ClientGaller
   return {
     userId,
     paymentConfirmed: d.paymentConfirmed === true,
+    storagePlan: isStoragePlanId(d.storagePlan) ? d.storagePlan : "included_30d",
+    archiveExpiresAt: typeof d.archiveExpiresAt === "string" ? d.archiveExpiresAt : null,
     updatedAt: (d.updatedAt as ClientGalleryMeta["updatedAt"]) ?? null,
   };
 }
@@ -79,6 +86,8 @@ export function subscribeClientGallery(
       onMeta({
         userId,
         paymentConfirmed: d.paymentConfirmed === true,
+        storagePlan: isStoragePlanId(d.storagePlan) ? d.storagePlan : "included_30d",
+        archiveExpiresAt: typeof d.archiveExpiresAt === "string" ? d.archiveExpiresAt : null,
         updatedAt: (d.updatedAt as ClientGalleryMeta["updatedAt"]) ?? null,
       });
     },
@@ -103,11 +112,22 @@ export async function ensureClientGallery(userId: string): Promise<void> {
   await apiFetch(`/api/client-galleries/${encodeURIComponent(userId)}/ensure`, { method: "POST" });
 }
 
-export async function setClientGalleryPaymentConfirmed(userId: string, paymentConfirmed: boolean): Promise<void> {
+export async function updateClientGalleryMeta(
+  userId: string,
+  patch: {
+    paymentConfirmed?: boolean;
+    storagePlan?: StoragePlanId;
+    archiveExpiresAt?: string | null;
+  },
+): Promise<void> {
   await apiFetch(`/api/client-galleries/${encodeURIComponent(userId)}/meta`, {
     method: "PATCH",
-    body: JSON.stringify({ paymentConfirmed }),
+    body: JSON.stringify(patch),
   });
+}
+
+export async function setClientGalleryPaymentConfirmed(userId: string, paymentConfirmed: boolean): Promise<void> {
+  await updateClientGalleryMeta(userId, { paymentConfirmed });
 }
 
 export async function addClientGalleryPhoto(
@@ -116,7 +136,11 @@ export async function addClientGalleryPhoto(
 ): Promise<string> {
   const res = await apiFetch(`/api/client-galleries/${encodeURIComponent(userId)}/photos`, {
     method: "POST",
-    body: JSON.stringify(photo),
+    body: JSON.stringify({
+      ...photo,
+      src: fromMediaCdnUrl(photo.src),
+      ...(photo.previewUrl ? { previewUrl: fromMediaCdnUrl(photo.previewUrl) } : {}),
+    }),
   });
   const data = (await res.json()) as { id?: string };
   return data.id ?? photo.id ?? "";

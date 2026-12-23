@@ -78,6 +78,8 @@ export type PhotoOrientation = "auto" | "landscape" | "portrait" | "square";
 export interface SitePhotoItem {
   id: string;
   src: string;
+  /** Optional lightweight WebP thumbnail (long edge ~640px) used by gallery grids. Falls back to `src`. */
+  thumbUrl?: string;
   alt: string;
   categoryId: string;
   /** @deprecated Use orientation + aspectRatio; kept for legacy Firestore docs. */

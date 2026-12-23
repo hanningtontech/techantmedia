@@ -1,6 +1,7 @@
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, type Timestamp } from "firebase/firestore";
 import { publicApiFetch } from "@/lib/api/authenticatedFetch";
 import { tryGetFirestoreDb } from "@/lib/firebase";
+import { fromMediaCdnUrl, toMediaCdnUrl } from "@/lib/mediaCdn";
 
 export type InspoPhoto = {
   id: string;
@@ -38,7 +39,7 @@ function parseBoard(id: string, raw: Record<string, unknown>): InspoBoard | null
       if (!src) return null;
       return {
         id: String(o.id ?? "").trim() || src,
-        src,
+        src: toMediaCdnUrl(src),
         alt: String(o.alt ?? "Photo"),
         categoryId: o.categoryId ? String(o.categoryId) : undefined,
         categoryLabel: o.categoryLabel ? String(o.categoryLabel) : undefined,
@@ -64,7 +65,7 @@ export async function createInspoBoard(input: {
   const res = await publicApiFetch("/api/inspo-boards", {
     method: "POST",
     body: JSON.stringify({
-      photos: input.photos,
+      photos: input.photos.map((p) => ({ ...p, src: fromMediaCdnUrl(p.src) })),
       clientName: input.clientName?.trim() || "",
       note: input.note?.trim() || "",
     }),

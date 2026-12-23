@@ -3,6 +3,11 @@ import { Link } from "wouter";
 import { Plus, Trash2, ArrowLeft } from "lucide-react";
 import { AdminSection } from "@/components/admin/portfolio/AdminSection";
 import { AdminShell } from "@/components/admin/portfolio/AdminShell";
+import { StudioOverviewSection } from "@/components/admin/portfolio/StudioOverviewSection";
+import { StudioInboxAdminSection } from "@/components/admin/portfolio/StudioInboxAdminSection";
+import { CustomPackagesAdminSection } from "@/components/admin/portfolio/CustomPackagesAdminSection";
+import { InvoicesAdminSection } from "@/components/admin/portfolio/InvoicesAdminSection";
+import type { BillingPrefillDraft } from "@/lib/tech-media/studioBilling";
 import { ClientGalleryAdminSection } from "@/components/admin/portfolio/ClientGalleryAdminSection";
 import { ClientUsersAdminSection } from "@/components/admin/portfolio/ClientUsersAdminSection";
 import { PhotographyAdminSections } from "@/components/admin/portfolio/PhotographyAdminSections";
@@ -27,11 +32,12 @@ import {
   isProfileSuperAdmin,
   resolveAdminScopes,
 } from "@/lib/admin/adminPermissions";
-import { isSuperAdminEmail, type AdminNavId } from "@/lib/admin/constants";
+import { isAdminNavId, isSuperAdminEmail, type AdminNavId } from "@/lib/admin/constants";
 import { useFirebaseAuth } from "@/contexts/FirebaseAuthContext";
 import { formatAuthOrFirestoreError } from "@/lib/authErrorMessage";
 import type { GalleryUploadPayload } from "@/lib/portfolio/photoDimensions";
 import { probeImageUrl } from "@/lib/portfolio/photoDimensions";
+import { imageVariantsFor } from "@/lib/imageVariants";
 import { devCvDownloadHref } from "@/lib/portfolio/devCvDownload";
 import { storyParagraphsToText, textToStoryParagraphs } from "@/lib/portfolio/developmentDefaults";
 import { uploadPortfolioCv } from "@/lib/portfolio/portfolioCvUpload";
@@ -97,7 +103,7 @@ type PortfolioAdminPageProps = {
   initialSection?: AdminNavId;
 };
 
-export default function PortfolioAdminPage({ initialSection = "site.brand" }: PortfolioAdminPageProps) {
+export default function PortfolioAdminPage({ initialSection = "studio.overview" }: PortfolioAdminPageProps) {
   const { firebaseReady, loading, user, profile, signInWithGoogle, signInWithEmail } = useFirebaseAuth();
   const [draft, setDraft] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const draftRef = useRef(draft);
@@ -107,8 +113,31 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
   const [savingSlideId, setSavingSlideId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [section, setSection] = useState<AdminNavId>(initialSection);
+  const [section, setSection] = useState<AdminNavId>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("section") ?? params.get("tab");
+      if (isAdminNavId(fromUrl)) return fromUrl;
+    } catch {
+      /* ignore */
+    }
+    return initialSection;
+  });
+
+  const navigateSection = useCallback((next: AdminNavId) => {
+    setSection(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", next);
+      url.searchParams.delete("tab");
+      window.history.replaceState({}, "", url.pathname + url.search);
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [loginEmail, setLoginEmail] = useState("");
+  const [customPackagePrefill, setCustomPackagePrefill] = useState<BillingPrefillDraft | null>(null);
+  const [invoicePrefill, setInvoicePrefill] = useState<BillingPrefillDraft | null>(null);
   const superAdminLogin = isSuperAdminEmail(loginEmail.trim());
   const siteContentHydrated = useRef(false);
   const [xaiDraft, setXaiDraft] = useState<XaiPortfolioContent>(DEFAULT_XAI_PORTFOLIO);
@@ -295,7 +324,10 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
     let meta = patch;
     if (patch.src?.trim()) {
       const dims = await probeImageUrl(patch.src);
+      const replacementThumb = imageVariantsFor(patch.src).thumbUrl;
       meta = {
+        // Use the freshly generated thumbnail, or clear a stale one from the previous image.
+        thumbUrl: replacementThumb ?? undefined,
         ...patch,
         width: dims.width,
         height: dims.height,
@@ -323,6 +355,7 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
     const newPhotos: SitePhotoItem[] = items.map((item, i) => ({
       id: newPortfolioId(),
       src: item.url,
+      ...(item.thumbUrl ? { thumbUrl: item.thumbUrl } : {}),
       alt: "Photo",
       categoryId: visibleCategoryId,
       tall: item.aspectRatio < 1,
@@ -369,9 +402,18 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
   if (!user) {
     return (
       <div className="admin-portfolio-root flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#12121a] p-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-orange-400">TechantMedia</p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Admin sign in</h1>
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161B26] p-7 sm:p-8 shadow-2xl">
+          <div className="mb-4 flex items-center gap-3">
+            <img
+              src="/brand/techantmedia-logo.png"
+              alt="TechantMedia"
+              className="h-10 w-10 rounded-full ring-1 ring-[#D4A853]/40 bg-[#0A0D12] object-contain p-0.5"
+            />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D4A853]">TechantMedia</p>
+              <h1 className="text-xl font-bold text-[#F5F3EE]">Studio Admin</h1>
+            </div>
+          </div>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
             Owner ({loginEmail.trim() || "hanningtonkuria5@gmail.com"}) uses Google — no password. Other admins use email +
             password.
@@ -390,7 +432,7 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
           </AdminField>
           <button
             type="button"
-            className="mt-4 w-full rounded-full bg-orange-500 py-3 text-sm font-semibold text-black hover:bg-orange-400"
+            className="mt-4 w-full rounded-xl bg-[#D4A853] py-3 text-sm font-semibold text-[#0A0D12] hover:bg-[#e0b869] transition-colors"
             onClick={() => void signInWithGoogle().catch((e) => toast.error(formatAuthOrFirestoreError(e)))}
           >
             Continue with Google
@@ -464,6 +506,42 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
       );
     }
     switch (section) {
+      case "studio.overview":
+        return <StudioOverviewSection draft={draft} onNavigate={navigateSection} />;
+
+      case "photo.inbox":
+        return (
+          <StudioInboxAdminSection
+            onBuildCustomPackage={(prefill) => {
+              setCustomPackagePrefill(prefill);
+              navigateSection("photo.customPackages");
+            }}
+            onCreateInvoice={(prefill) => {
+              setInvoicePrefill(prefill);
+              navigateSection("photo.invoices");
+            }}
+            onOpenInvoices={() => navigateSection("photo.invoices")}
+          />
+        );
+
+      case "photo.customPackages":
+        return (
+          <CustomPackagesAdminSection
+            draft={draft}
+            prefill={customPackagePrefill}
+            onClearPrefill={() => setCustomPackagePrefill(null)}
+            onOpenInvoices={() => navigateSection("photo.invoices")}
+          />
+        );
+
+      case "photo.invoices":
+        return (
+          <InvoicesAdminSection
+            prefill={invoicePrefill}
+            onClearPrefill={() => setInvoicePrefill(null)}
+          />
+        );
+
       case "site.brand":
         return (
           <AdminPage
@@ -1003,7 +1081,7 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
             persistDraft={persistDraft}
             onPublishGalleryPhotos={(urls, categoryId) => publishGalleryPhotos(urls, categoryId)}
             onPublishPhotoPatch={(id, patch) => publishPhotoPatch(id, patch)}
-            onNavigate={setSection}
+            onNavigate={navigateSection}
             isHeroSlideDirty={isHeroSlideDirty}
             onSaveHeroSlide={(id) => void saveHeroSlide(id)}
             onCancelHeroSlide={cancelHeroSlide}
@@ -1052,8 +1130,23 @@ export default function PortfolioAdminPage({ initialSection = "site.brand" }: Po
     }
   };
 
+  const navBadges: Partial<Record<AdminNavId, number>> = {
+    "photo.photos": draft.photoGallery.length,
+    "photo.categories": draft.photoCategories.length,
+    "photo.hero": draft.photoHeroSlides.length,
+    "photo.video": draft.videoGallery.length,
+    "photo.rates": draft.rateCardGroups.length,
+    "photo.contracts": draft.photoContracts?.length ?? 0,
+  };
+
   return (
-    <AdminShell active={section} onNavigate={setSection} busy={busy} onDeploy={() => void deploy()}>
+    <AdminShell
+      active={section}
+      onNavigate={navigateSection}
+      busy={busy}
+      onDeploy={() => void deploy()}
+      navBadges={navBadges}
+    >
       {renderSection()}
     </AdminShell>
   );

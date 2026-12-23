@@ -1,6 +1,7 @@
 import { doc, getDoc, onSnapshot, type Unsubscribe } from "firebase/firestore";
 import { apiFetch } from "@/lib/api/authenticatedFetch";
 import { tryGetFirestoreDb } from "@/lib/firebase";
+import { restoreB2UrlsDeep, rewriteMediaUrlsDeep } from "@/lib/mediaCdn";
 import {
   DEFAULT_PHOTO_CATEGORIES,
   DEFAULT_PHOTO_HERO_SLIDES,
@@ -277,6 +278,7 @@ function parsePhoto(raw: unknown, index: number, fallbackCategoryId: string): Si
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   const src = asString(o.src).trim();
+  const thumbUrl = asString(o.thumbUrl).trim();
   const categoryId = asString(o.categoryId).trim() || fallbackCategoryId;
   const width = typeof o.width === "number" && o.width > 0 ? o.width : undefined;
   const height = typeof o.height === "number" && o.height > 0 ? o.height : undefined;
@@ -287,6 +289,7 @@ function parsePhoto(raw: unknown, index: number, fallbackCategoryId: string): Si
   return {
     id: asString(o.id).trim() || newId(),
     src,
+    ...(thumbUrl ? { thumbUrl } : {}),
     alt: asString(o.alt, "Photo"),
     categoryId,
     tall,
@@ -677,7 +680,7 @@ export async function fetchSiteContent(): Promise<SiteContent> {
   if (!db) return DEFAULT_SITE_CONTENT;
   const snap = await getDoc(doc(db, DOC_PATH));
   if (!snap.exists()) return DEFAULT_SITE_CONTENT;
-  return parseSiteContent(snap.data());
+  return rewriteMediaUrlsDeep(parseSiteContent(snap.data()));
 }
 
 export function subscribeSiteContent(
@@ -696,7 +699,7 @@ export function subscribeSiteContent(
         onData(DEFAULT_SITE_CONTENT);
         return;
       }
-      onData(parseSiteContent(snap.data()));
+      onData(rewriteMediaUrlsDeep(parseSiteContent(snap.data())));
     },
     (err) => onError?.(err),
   );
@@ -706,7 +709,8 @@ export function subscribeSiteContent(
 export async function saveSiteContent(content: SiteContent): Promise<void> {
   await apiFetch("/api/portfolio/site", {
     method: "PUT",
-    body: JSON.stringify(content),
+    // Store canonical Backblaze B2 URLs; the CDN host is applied again when content is read.
+    body: JSON.stringify(restoreB2UrlsDeep(content)),
   });
 }
 

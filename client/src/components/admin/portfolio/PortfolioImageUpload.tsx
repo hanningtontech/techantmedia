@@ -6,6 +6,7 @@ import {
 } from "@/components/admin/portfolio/PortfolioUploadProgress";
 import { probeImageFile, probeImageUrl, type GalleryUploadPayload } from "@/lib/portfolio/photoDimensions";
 import { uploadPortfolioImage, type PortfolioImageUploadProgress } from "@/lib/portfolio/portfolioImages";
+import { imageVariantsFor } from "@/lib/imageVariants";
 import { formatAuthOrFirestoreError } from "@/lib/authErrorMessage";
 import { AdminField } from "@/components/admin/shared/AdminField";
 import { toast } from "sonner";
@@ -193,8 +194,11 @@ export function PortfolioImageUpload({
         urls.map(async (url, i) => {
           const file = files[i];
           const dims = file ? await probeImageFile(file) : await probeImageUrl(url);
+          const variants = imageVariantsFor(url);
+          const thumbUrl = variants.thumbUrl ?? variants.previewUrl;
           return {
             url,
+            ...(thumbUrl ? { thumbUrl } : {}),
             width: dims.width,
             height: dims.height,
             aspectRatio: dims.aspectRatio,

@@ -18,20 +18,21 @@ export const ADMIN_SCOPE_OPTIONS: {
 }[] = [
   { id: "development", label: "Development", description: "My story, projects, skills, and dev page copy" },
   { id: "xai", label: "xAI video portfolio", description: "Profile, case studies, CV, and portfolio media" },
-  { id: "photography", label: "Photography", description: "Galleries, clients, rates, and booking" },
+  { id: "photography", label: "Photography", description: "Galleries, clients, rates, inbox, and booking" },
   { id: "tutoring", label: "Tutoring", description: "NCLEX tutoring content and sessions" },
   { id: "settings", label: "Settings", description: "Reserved for future site settings (owner manages admin accounts)" },
 ];
 
-const NAV_GROUP_SCOPE: Record<string, AdminFeatureScope | "owner"> = {
-  site: "owner",
-  offpages: "owner",
-  dev: "development",
-  xai: "xai",
-  photo: "photography",
-  tutor: "tutoring",
-  settings: "settings",
-};
+function requiredScopeForNavId(navId: AdminNavId): AdminFeatureScope | "owner" | "any" {
+  if (navId === "studio.overview") return "any";
+  if (navId === "settings.admins") return "owner";
+  if (navId.startsWith("site.") || navId.startsWith("offpages.")) return "owner";
+  if (navId.startsWith("photo.")) return "photography";
+  if (navId.startsWith("dev.")) return "development";
+  if (navId.startsWith("xai.")) return "xai";
+  if (navId.startsWith("tutor.")) return "tutoring";
+  return "owner";
+}
 
 export type AdminAccessProfile = {
   role?: string;
@@ -74,20 +75,14 @@ export function canAccessNavId(
   email?: string | null,
 ): boolean {
   if (profile?.role !== "admin") return false;
-  if (navId === "settings.admins") return isProfileSuperAdmin(profile, email);
-  if (navId.startsWith("site.") || navId.startsWith("offpages.")) return isProfileSuperAdmin(profile, email);
-  const group = ADMIN_NAV_GROUPS.find((g) => g.items.some((i) => i.id === navId));
-  if (!group) return false;
-  const required = NAV_GROUP_SCOPE[group.id];
+  const required = requiredScopeForNavId(navId);
+  if (required === "any") return resolveAdminScopes(profile, email).length > 0;
   if (required === "owner") return isProfileSuperAdmin(profile, email);
   return hasAdminScope(profile, required, email);
 }
 
 export function filterAdminNavGroups(profile: AdminAccessProfile | null | undefined, email?: string | null) {
   return ADMIN_NAV_GROUPS.map((group) => {
-    const required = NAV_GROUP_SCOPE[group.id];
-    if (required === "owner" && !isProfileSuperAdmin(profile, email)) return null;
-    if (required !== "owner" && !hasAdminScope(profile, required, email)) return null;
     const items = group.items.filter((item) => canAccessNavId(item.id, profile, email));
     if (!items.length) return null;
     return { ...group, items };
@@ -97,8 +92,9 @@ export function filterAdminNavGroups(profile: AdminAccessProfile | null | undefi
 export function defaultAdminSection(
   profile: AdminAccessProfile | null | undefined,
   email?: string | null,
-  fallback: AdminNavId = "dev.projects",
+  fallback: AdminNavId = "studio.overview",
 ): AdminNavId {
+  if (canAccessNavId("studio.overview", profile, email)) return "studio.overview";
   const groups = filterAdminNavGroups(profile, email);
   const first = groups[0]?.items[0]?.id;
   if (first && canAccessNavId(first, profile, email)) return first;

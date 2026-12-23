@@ -47,12 +47,34 @@ export async function ensureClientGallery(userId: string) {
   });
 }
 
-export async function setClientGalleryPayment(userId: string, paymentConfirmed: boolean) {
+const ALLOWED_STORAGE_PLANS = new Set(["included_30d", "vault_1y", "archive_3y", "lifetime"]);
+
+export async function patchClientGalleryMeta(
+  userId: string,
+  patch: { paymentConfirmed?: unknown; storagePlan?: unknown; archiveExpiresAt?: unknown },
+) {
   await ensureClientGallery(userId);
-  await getFirestore().doc(`clientGalleries/${userId}`).update({
-    paymentConfirmed: paymentConfirmed === true,
+  const update: Record<string, unknown> = {
     updatedAt: FieldValue.serverTimestamp(),
-  });
+  };
+  if (typeof patch.paymentConfirmed === "boolean") {
+    update.paymentConfirmed = patch.paymentConfirmed;
+  }
+  if (typeof patch.storagePlan === "string" && ALLOWED_STORAGE_PLANS.has(patch.storagePlan)) {
+    update.storagePlan = patch.storagePlan;
+  }
+  if ("archiveExpiresAt" in patch) {
+    if (patch.archiveExpiresAt === null || patch.archiveExpiresAt === "") {
+      update.archiveExpiresAt = null;
+    } else if (typeof patch.archiveExpiresAt === "string") {
+      update.archiveExpiresAt = patch.archiveExpiresAt.trim().slice(0, 32);
+    }
+  }
+  await getFirestore().doc(`clientGalleries/${userId}`).update(update);
+}
+
+export async function setClientGalleryPayment(userId: string, paymentConfirmed: boolean) {
+  await patchClientGalleryMeta(userId, { paymentConfirmed });
 }
 
 export async function addClientGalleryPhoto(
@@ -67,6 +89,9 @@ export async function addClientGalleryPhoto(
     .doc(`clientGalleries/${userId}/photos/${id}`)
     .set({
       src: String(photo.src ?? ""),
+      ...(typeof photo.previewUrl === "string" && photo.previewUrl.trim()
+        ? { previewUrl: photo.previewUrl.trim() }
+        : {}),
       alt: String(photo.alt ?? ""),
       width: typeof photo.width === "number" ? photo.width : null,
       height: typeof photo.height === "number" ? photo.height : null,

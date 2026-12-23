@@ -81,6 +81,8 @@ export function getPhotoAspectRatio(photo: SitePhotoItem): number {
 
 export type GalleryUploadPayload = {
   url: string;
+  /** Optional lightweight WebP thumbnail/preview generated at upload time. */
+  thumbUrl?: string;
   width: number;
   height: number;
   aspectRatio: number;

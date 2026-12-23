@@ -1,12 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ChevronRight } from "lucide-react";
-import { ClientAccountPromo } from "@/components/tech-media/photography/ClientAccountPromo";
+import { ArrowRight, Bookmark } from "lucide-react";
 import type { PhotoCategory, SitePhotoItem } from "@/lib/portfolio/portfolioTypes";
 import { JustifiedGalleryGrid } from "@/components/tech-media/photography/JustifiedGalleryGrid";
 import { PhotoLightbox } from "./PhotoLightbox";
-import { getCategoryAccent } from "@/lib/portfolio/categoryAccent";
 import { buildPhotosByCategory } from "@/lib/portfolio/galleryUtils";
+import { useInspoOptional } from "@/contexts/InspoContext";
 import { cn } from "@/lib/utils";
 import { useGalleryPreviewLimit } from "@/hooks/useGalleryPreviewLimit";
 import { useShuffledOnce } from "@/hooks/useShuffledOnce";
@@ -17,18 +16,14 @@ type Props = {
   photos: SitePhotoItem[];
 };
 
-/** Header / filters: padded on all breakpoints. */
 const GALLERY_SHELL =
-  "mx-auto w-full max-w-[min(100%,90rem)] px-3 sm:px-6 lg:px-8 min-[1500px]:max-w-none min-[1500px]:px-[10px]";
-
-/** Category cards: inset from screen edges on phone so corners and coloured borders breathe. */
-const GALLERY_CARDS_SHELL =
-  "tm-gallery-category-shell mx-auto mt-10 flex w-full max-w-[min(100%,90rem)] flex-col gap-6 px-3 sm:gap-10 sm:px-6 lg:px-8 min-[1500px]:mt-12 min-[1500px]:max-w-none min-[1500px]:gap-12 min-[1500px]:px-[10px]";
+  "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 
 export function CategoryGallery({ categories, photos }: Props) {
   const [activeCategory, setActiveCategory] = useState<string | "all">("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const { previewCount, previewRowHeight, isUltraWide } = useGalleryPreviewLimit();
+  const inspo = useInspoOptional();
 
   const visibleCategoriesBase = useMemo(
     () => categories.filter((c) => c.visible),
@@ -59,7 +54,12 @@ export function CategoryGallery({ categories, photos }: Props) {
   const flatImages = useMemo(
     () =>
       filteredSections.flatMap((s) =>
-        s.items.slice(0, previewCount).map((p) => ({ src: p.src, alt: p.alt, id: p.id })),
+        s.items.slice(0, previewCount).map((p) => ({
+          src: p.src,
+          alt: p.alt,
+          id: p.id,
+          categoryId: p.categoryId,
+        })),
       ),
     [filteredSections, previewCount],
   );
@@ -69,8 +69,21 @@ export function CategoryGallery({ categories, photos }: Props) {
     if (idx >= 0) setLightboxIndex(idx);
   };
 
+  const handleToggleInspo = useCallback(
+    (photo: { id?: string; src: string; alt: string; categoryId?: string }) => {
+      if (!inspo || !photo.id) return;
+      inspo.toggle({
+        id: photo.id,
+        src: photo.src,
+        alt: photo.alt,
+        categoryId: photo.categoryId,
+      });
+    },
+    [inspo],
+  );
+
   const totalPhotos = useMemo(
-    () => [...photosByCategory.values()].reduce((n, list) => n + list.length, 0),
+    () => Array.from(photosByCategory.values()).reduce((n, list) => n + list.length, 0),
     [photosByCategory],
   );
 
@@ -83,110 +96,99 @@ export function CategoryGallery({ categories, photos }: Props) {
   }
 
   return (
-    <section className="w-full py-12 sm:py-16 lg:py-20">
-      <div className={cn(GALLERY_SHELL, "flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6")}>
+    <section id="portfolio-gallery" className="w-full py-12 sm:py-16 lg:py-20">
+      <div className={cn(GALLERY_SHELL, "flex flex-col gap-5 md:flex-row md:items-end md:justify-between")}>
         <div>
-          <h2 className="tm-heading-section font-bold text-white">Gallery</h2>
-          <p className="mt-2 tm-muted max-w-xl">
-            Browse by category—open a category to see every photo, tap an image to enlarge, or build Inspos from the full gallery.
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">Portfolio</p>
+          <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+            Selected Work
+          </h2>
+          <p className="mt-1.5 max-w-lg text-sm text-zinc-400">
+            Tap any photograph to view full-screen, or bookmark shots you love to include in your shoot brief.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="tm-scroll-row flex items-center gap-1.5 pb-1 md:flex-wrap md:pb-0">
           <button
             type="button"
             onClick={() => setActiveCategory("all")}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition-all ${
+            className={cn(
+              "min-h-[40px] shrink-0 rounded-md px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
               activeCategory === "all"
-                ? "bg-orange-500/25 text-orange-200 ring-1 ring-orange-500/50"
-                : "border border-white/15 text-zinc-300 hover:border-white/30 hover:text-white"
-            }`}
+                ? "bg-white text-zinc-950"
+                : "border border-white/15 text-zinc-300 hover:border-white/30 hover:text-white",
+            )}
           >
-            All
+            All ({totalPhotos})
           </button>
           {visibleCategories.map((cat) => {
             const count = photosByCategory.get(cat.id)?.length ?? 0;
             if (count === 0) return null;
+            const active = activeCategory === cat.id;
             return (
-              <Link
+              <button
                 key={cat.id}
-                href={`/photography/gallery/${cat.slug}`}
-                className="rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-zinc-300 transition-all hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-200"
+                type="button"
+                onClick={() => setActiveCategory(active ? "all" : cat.id)}
+                className={cn(
+                  "min-h-[40px] shrink-0 rounded-md px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
+                  active
+                    ? "bg-white text-zinc-950"
+                    : "border border-white/15 text-zinc-300 hover:border-white/30 hover:text-white",
+                )}
               >
                 {cat.label}
-              </Link>
+              </button>
             );
           })}
           <Link
             href="/inspos"
-            className="rounded-full border border-orange-500/40 bg-orange-500/10 px-4 py-2 text-sm font-medium text-orange-200 hover:bg-orange-500/20"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md border border-white/15 px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/35 hover:text-white sm:text-sm"
           >
-            Inspos
+            <Bookmark className="h-3.5 w-3.5" aria-hidden />
+            Inspos{inspo && inspo.count > 0 ? ` (${inspo.count})` : ""}
           </Link>
         </div>
       </div>
 
-      <div className={cn(GALLERY_SHELL, "mt-6")}>
-        <ClientAccountPromo variant="compact" />
-      </div>
-
-      <div className={GALLERY_CARDS_SHELL}>
+      <div className="mx-auto mt-10 flex w-full max-w-7xl flex-col gap-12 px-4 sm:mt-14 sm:gap-16 sm:px-6 lg:px-8">
         {filteredSections.map(({ cat, items }) => {
           const preview = items.slice(0, previewCount);
           const hasMore = items.length > previewCount;
           const categoryHref = `/photography/gallery/${cat.slug}`;
-          const accent = getCategoryAccent(cat.slug, cat.id);
           return (
-            <div
-              key={cat.id}
-              id={`gallery-${cat.slug}`}
-              className={cn(
-                "tm-gallery-category-card overflow-hidden border-2 p-4 ring-1",
-                "rounded-2xl sm:rounded-3xl sm:p-6 lg:p-8",
-                "min-[1500px]:rounded-[1.75rem] min-[1500px]:p-10 min-[1500px]:py-11",
-                accent.border,
-                accent.ring,
-                accent.surface,
-                "shadow-[0_12px_40px_-12px_rgba(0,0,0,0.55)]",
-              )}
-            >
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-5 sm:mb-6 min-[1500px]:mb-8 min-[1500px]:pb-7">
+            <div key={cat.id} id={`gallery-${cat.slug}`} className="border-t border-white/10 pt-8 sm:pt-10">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
                 <div className="min-w-0">
                   <Link href={categoryHref} className="group inline-block">
-                    <h3
-                      className={cn(
-                        "text-2xl font-bold tracking-tight transition-opacity group-hover:opacity-90 sm:text-[1.65rem]",
-                        "min-[1500px]:text-3xl",
-                        accent.title,
-                      )}
-                    >
+                    <h3 className="text-xl font-semibold tracking-tight text-white transition-opacity group-hover:opacity-80 sm:text-2xl">
                       {cat.label}
                     </h3>
                   </Link>
                   {cat.description ? (
-                    <p className={cn("mt-1.5 max-w-2xl text-sm leading-relaxed", accent.muted)}>
+                    <p className="mt-1 max-w-2xl text-sm text-zinc-400">
                       {cat.description}
                     </p>
                   ) : null}
                 </div>
                 <Link
                   href={categoryHref}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2.5 text-sm font-semibold ring-1 transition",
-                    accent.button,
-                    accent.buttonRing,
-                  )}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 text-sm font-medium text-zinc-300 transition-colors hover:text-white"
                 >
-                  {hasMore ? `View all (${items.length})` : `View gallery (${items.length})`}
-                  <ChevronRight className="h-4 w-4" aria-hidden />
+                  {hasMore ? `View all ${items.length}` : `Open gallery (${items.length})`}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </div>
               <JustifiedGalleryGrid
                 items={preview}
                 onOpen={openLightbox}
-                className="tm-gallery-category-grid w-full min-h-[12rem] overflow-hidden rounded-xl sm:min-h-[16rem] lg:min-h-[18rem] min-[1500px]:min-h-[20rem]"
+                className="tm-gallery-category-grid w-full overflow-hidden"
                 targetRowHeight={previewRowHeight}
                 boxSpacing={isUltraWide ? 8 : 6}
                 fitContent
+                showInspoBookmarks={Boolean(inspo)}
+                isInspoBookmarked={inspo?.isSelected}
+                onInspoBookmark={handleToggleInspo}
               />
             </div>
           );
@@ -199,6 +201,8 @@ export function CategoryGallery({ categories, photos }: Props) {
           index={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
           onNavigate={setLightboxIndex}
+          isInspoBookmarked={inspo?.isSelected}
+          onToggleInspo={inspo ? handleToggleInspo : undefined}
         />
       ) : null}
     </section>

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import justifiedLayout from "justified-layout";
 import type { SitePhotoItem } from "@/lib/portfolio/portfolioTypes";
 import { getPhotoAspectRatio } from "@/lib/portfolio/photoDimensions";
+import { toMediaCdnUrl } from "@/lib/mediaCdn";
 import { cn } from "@/lib/utils";
-import { Bookmark, Check } from "lucide-react";
+import { Bookmark, Check, ImageOff } from "lucide-react";
 
 type Props = {
   items: SitePhotoItem[];
@@ -15,7 +16,7 @@ type Props = {
   selectable?: boolean;
   isSelected?: (id: string) => boolean;
   onToggleSelect?: (photo: SitePhotoItem) => void;
-  /** Floating bookmark on each tile (e.g. gallery “see all” pages). */
+  /** Floating bookmark on each tile (homepage previews + category pages). */
   showInspoBookmarks?: boolean;
   isInspoBookmarked?: (id: string) => boolean;
   onInspoBookmark?: (photo: SitePhotoItem) => void;
@@ -52,7 +53,7 @@ function useContainerWidth(ref: React.RefObject<HTMLElement | null>) {
   return width;
 }
 
-/** Row height for justified rows — fitContent must not divide by total item count (crushes previews). */
+/** Row height for justified rows on tablet/desktop. */
 function resolveTargetRowHeight(
   containerWidth: number,
   itemCount: number,
@@ -60,95 +61,91 @@ function resolveTargetRowHeight(
   fitContent: boolean,
 ): number {
   if (!fitContent) {
-    return Math.max(140, Math.min(targetRowHeight, Math.round(containerWidth / (itemCount > 6 ? 5 : 4))));
+    return Math.max(160, Math.min(targetRowHeight, Math.round(containerWidth / (itemCount > 6 ? 4 : 3))));
   }
 
-  const minRow = Math.max(120, Math.round(targetRowHeight * 0.72));
-  const idealTileWidth = Math.max(targetRowHeight * 1.1, 150);
+  const minRow = Math.max(150, Math.round(targetRowHeight * 0.75));
+  const idealTileWidth = Math.max(targetRowHeight * 1.1, 160);
   const photosPerRow = Math.min(
     itemCount,
-    Math.max(3, Math.floor(containerWidth / idealTileWidth)),
+    Math.max(2, Math.floor(containerWidth / idealTileWidth)),
   );
   const fromWidth = Math.round(containerWidth / photosPerRow);
   return Math.max(minRow, Math.min(targetRowHeight, fromWidth));
 }
 
-function GalleryJustifiedTile({
-  box,
-  onOpen,
+function TileContent({
+  photo,
+  onMeasured,
   selectable,
   selected,
-  onToggleSelect,
   showInspoBookmark,
   inspoBookmarked,
   onInspoBookmark,
 }: {
-  box: LayoutBox;
-  onOpen: (id: string) => void;
+  photo: SitePhotoItem;
+  onMeasured?: (id: string, ratio: number) => void;
   selectable?: boolean;
   selected?: boolean;
-  onToggleSelect?: (photo: SitePhotoItem) => void;
   showInspoBookmark?: boolean;
   inspoBookmarked?: boolean;
   onInspoBookmark?: (photo: SitePhotoItem) => void;
 }) {
   const [loaded, setLoaded] = useState(false);
-  const { photo } = box;
-
-  const onClick = () => {
-    if (selectable && onToggleSelect) {
-      onToggleSelect(photo);
-      return;
-    }
-    onOpen(photo.id);
-  };
+  const [errored, setErrored] = useState(false);
+  // Grids load the lightweight WebP thumbnail when available; otherwise the (CDN) display image.
+  const fullSrc = toMediaCdnUrl(photo.src);
+  const thumbSrc = photo.thumbUrl ? toMediaCdnUrl(photo.thumbUrl) : "";
+  const [useFullSrc, setUseFullSrc] = useState(false);
+  const displaySrc = thumbSrc && !useFullSrc ? thumbSrc : fullSrc;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={cn(
-        "absolute cursor-pointer overflow-hidden rounded-none border-0 bg-[#08080c] p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-0",
-        selectable && selected && "ring-2 ring-inset ring-orange-400",
+    <>
+      {errored ? (
+        <div className="flex h-full w-full items-center justify-center bg-zinc-900 text-zinc-600">
+          <ImageOff className="h-6 w-6" aria-hidden />
+        </div>
+      ) : (
+        <img
+          src={displaySrc}
+          alt={photo.alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => {
+            setLoaded(true);
+            if (!photo.aspectRatio && onMeasured) {
+              const img = e.currentTarget;
+              if (img.naturalWidth && img.naturalHeight) {
+                onMeasured(photo.id, img.naturalWidth / img.naturalHeight);
+              }
+            }
+          }}
+          onError={() => {
+            if (thumbSrc && !useFullSrc) {
+              setUseFullSrc(true);
+              return;
+            }
+            setErrored(true);
+            setLoaded(true);
+          }}
+          className={cn(
+            "block h-full w-full object-cover transition-all duration-500 group-hover:scale-[1.03]",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
+        />
       )}
-      style={{
-        top: box.top,
-        left: box.left,
-        width: box.width,
-        height: box.height,
-      }}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-    >
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onLoad={() => setLoaded(true)}
-        className={cn(
-          "block h-full w-full transition-opacity duration-400",
-          loaded ? "opacity-100" : "opacity-0",
-        )}
-        style={{ objectFit: "cover" }}
-      />
-      {!loaded ? (
+      {!loaded && !errored ? (
         <span
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-zinc-800 via-zinc-900 to-zinc-800"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-zinc-800/90 via-zinc-900 to-zinc-800/90"
           aria-hidden
         />
       ) : null}
       {selectable ? (
         <span
           className={cn(
-            "absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/40 shadow-md transition-colors",
-            selected ? "bg-orange-500 text-black" : "bg-black/50 text-white",
+            "absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/40 shadow-md transition-colors",
+            selected ? "bg-orange-500 text-black" : "bg-black/55 text-white",
           )}
           aria-hidden
         >
@@ -163,17 +160,18 @@ function GalleryJustifiedTile({
             onInspoBookmark(photo);
           }}
           className={cn(
-            "absolute bottom-1.5 right-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-full shadow-md transition-all",
+            "absolute bottom-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition-all active:scale-95",
             inspoBookmarked
               ? "bg-orange-500 text-black ring-1 ring-orange-300/80"
-              : "bg-black/55 text-white backdrop-blur-sm hover:bg-black/75",
+              : "bg-black/60 text-white backdrop-blur-sm hover:bg-black/80",
           )}
-          aria-label={inspoBookmarked ? "Remove from Inspos" : "Add to Inspos"}
+          aria-label={inspoBookmarked ? "Remove from Inspos" : "Save to Inspos"}
+          title={inspoBookmarked ? "Remove from Inspos" : "Save to Inspos"}
         >
           <Bookmark className={cn("h-4 w-4", inspoBookmarked && "fill-current")} />
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -182,7 +180,7 @@ export function JustifiedGalleryGrid({
   onOpen,
   className,
   targetRowHeight = 220,
-  boxSpacing = 2,
+  boxSpacing = 4,
   selectable,
   isSelected,
   onToggleSelect,
@@ -195,6 +193,8 @@ export function JustifiedGalleryGrid({
   const containerWidth = useContainerWidth(containerRef);
   const [refinedRatios, setRefinedRatios] = useState<Record<string, number>>({});
 
+  const isMobileWidth = containerWidth > 0 && containerWidth < 640;
+
   const aspectRatios = useMemo(
     () =>
       items.map((photo) => {
@@ -206,7 +206,7 @@ export function JustifiedGalleryGrid({
   );
 
   const layout = useMemo(() => {
-    if (!containerWidth || !items.length) {
+    if (!containerWidth || isMobileWidth || !items.length) {
       return { boxes: [] as LayoutBox[], height: 0 };
     }
 
@@ -224,7 +224,7 @@ export function JustifiedGalleryGrid({
       containerPadding: 0,
       maxNumRows: Number.POSITIVE_INFINITY,
       showWidows: true,
-      widowLayoutStyle: "justify",
+      widowLayoutStyle: "left",
     });
 
     const boxes: LayoutBox[] = geometry.boxes.map((b, i) => ({
@@ -236,18 +236,67 @@ export function JustifiedGalleryGrid({
     }));
 
     return { boxes, height: geometry.containerHeight };
-  }, [aspectRatios, boxSpacing, containerWidth, fitContent, items, targetRowHeight]);
+  }, [aspectRatios, boxSpacing, containerWidth, fitContent, isMobileWidth, items, targetRowHeight]);
 
   const onImageMeasured = useCallback((id: string, ratio: number) => {
     if (!Number.isFinite(ratio) || ratio <= 0) return;
     setRefinedRatios((prev) => {
       const existing = prev[id];
-      if (existing != null && Math.abs(existing - ratio) < 0.02) return prev;
+      if (existing != null && Math.abs(existing - ratio) < 0.05) return prev;
       return { ...prev, [id]: ratio };
     });
   }, []);
 
   if (!items.length) return null;
+
+  const handleTileClick = (photo: SitePhotoItem) => {
+    if (selectable && onToggleSelect) {
+      onToggleSelect(photo);
+      return;
+    }
+    onOpen(photo.id);
+  };
+
+  // On phones (< 640px), render a crisp 2-column grid — zero 120px cramping or stretched widow rows
+  if (isMobileWidth) {
+    return (
+      <div ref={containerRef} className={cn("grid w-full grid-cols-2 gap-1.5", className)}>
+        {items.map((photo, idx) => {
+          const selected = isSelected?.(photo.id);
+          const bookmarked = isInspoBookmarked?.(photo.id);
+          const isLeadWide = items.length % 2 === 1 && idx === 0;
+          return (
+            <div
+              key={photo.id}
+              role="button"
+              tabIndex={0}
+              className={cn(
+                "group relative cursor-pointer overflow-hidden rounded-lg bg-[#0d0d14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500",
+                isLeadWide ? "col-span-2 aspect-[16/10]" : "aspect-[4/5]",
+                selectable && selected && "ring-2 ring-inset ring-orange-400",
+              )}
+              onClick={() => handleTileClick(photo)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleTileClick(photo);
+                }
+              }}
+            >
+              <TileContent
+                photo={photo}
+                selectable={selectable}
+                selected={selected}
+                showInspoBookmark={showInspoBookmarks}
+                inspoBookmarked={bookmarked}
+                onInspoBookmark={onInspoBookmark}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -260,40 +309,47 @@ export function JustifiedGalleryGrid({
             ? Math.max(180, Math.round(targetRowHeight * 0.85))
             : fitContent
               ? 0
-              : 120,
+              : 140,
       }}
     >
-      {layout.boxes.map((box) => (
-        <GalleryJustifiedTile
-          key={box.photo.id}
-          box={box}
-          onOpen={onOpen}
-          selectable={selectable}
-          selected={isSelected?.(box.photo.id)}
-          onToggleSelect={onToggleSelect}
-          showInspoBookmark={showInspoBookmarks}
-          inspoBookmarked={isInspoBookmarked?.(box.photo.id)}
-          onInspoBookmark={onInspoBookmark}
-        />
-      ))}
-      {/* Hidden probes refine aspect ratios for legacy photos missing metadata */}
-      <div className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden>
-        {items.map((photo) =>
-          photo.aspectRatio ? null : (
-            <img
-              key={`probe-${photo.id}`}
-              src={photo.src}
-              alt=""
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                if (img.naturalWidth && img.naturalHeight) {
-                  onImageMeasured(photo.id, img.naturalWidth / img.naturalHeight);
-                }
-              }}
+      {layout.boxes.map((box) => {
+        const selected = isSelected?.(box.photo.id);
+        const bookmarked = isInspoBookmarked?.(box.photo.id);
+        return (
+          <div
+            key={box.photo.id}
+            role="button"
+            tabIndex={0}
+            className={cn(
+              "group absolute cursor-pointer overflow-hidden rounded-md bg-[#0d0d14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500",
+              selectable && selected && "ring-2 ring-inset ring-orange-400",
+            )}
+            style={{
+              top: box.top,
+              left: box.left,
+              width: box.width,
+              height: box.height,
+            }}
+            onClick={() => handleTileClick(box.photo)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleTileClick(box.photo);
+              }
+            }}
+          >
+            <TileContent
+              photo={box.photo}
+              onMeasured={onImageMeasured}
+              selectable={selectable}
+              selected={selected}
+              showInspoBookmark={showInspoBookmarks}
+              inspoBookmarked={bookmarked}
+              onInspoBookmark={onInspoBookmark}
             />
-          ),
-        )}
-      </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

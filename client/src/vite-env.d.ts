@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_LIVESTREAM_HLS_URL?: string;
   readonly VITE_LIVESTREAM_RTMP_URL?: string;
   readonly VITE_LIVESTREAM_ALLOWED_HOSTS?: string;
+  /** Optional override for the Cloudflare media CDN origin (default https://media.techantmedia.com). */
+  readonly VITE_MEDIA_CDN_ORIGIN?: string;
 }
 
 interface ImportMeta {

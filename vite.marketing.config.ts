@@ -44,10 +44,9 @@ export default mergeConfig(
       },
     },
     plugins: [
-      ...(base.plugins?.filter((p) => {
-        const name = typeof p === "object" && p && "name" in p ? String(p.name) : "";
-        return name !== "app-robots-txt";
-      }) ?? []),
+      // NOTE: mergeConfig() already concatenates base.plugins. Spreading them here as well
+      // registered every base plugin twice, which inlined the ~367 KB manus-runtime script
+      // twice in the production HTML. Only add marketing-specific plugins here.
       vitePluginMarketingIndex(),
     ],
   }),

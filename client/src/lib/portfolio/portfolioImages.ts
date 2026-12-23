@@ -1,4 +1,8 @@
 import { tryGetFirebaseAuth } from "@/lib/firebase";
+import {
+  preparePortfolioUpload,
+  rememberImageVariants,
+} from "@/lib/imageVariants";
 
 const IMAGE_EXT = /\.(png|jpg|jpeg|gif|webp)$/i;
 
@@ -29,17 +33,43 @@ export async function uploadPortfolioImage(
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in first");
 
-  const name = (file.name || "image.png").trim() || "image.png";
-  if (!IMAGE_EXT.test(name)) {
+  const originalName = (file.name || "image.png").trim() || "image.png";
+  if (!IMAGE_EXT.test(originalName)) {
     throw new Error("Only PNG, JPG, JPEG, GIF, or WEBP images are supported");
   }
 
   const idToken = await user.getIdToken();
-  const rnd =
-    typeof globalThis.crypto !== "undefined" && "randomUUID" in globalThis.crypto
-      ? globalThis.crypto.randomUUID()
-      : Math.random().toString(36).slice(2, 12);
-  const uploadId = `${Date.now().toString(36)}_${rnd}`;
+  const newUploadId = () => {
+    const rnd =
+      typeof globalThis.crypto !== "undefined" && "randomUUID" in globalThis.crypto
+        ? globalThis.crypto.randomUUID()
+        : Math.random().toString(36).slice(2, 12);
+    return `${Date.now().toString(36)}_${rnd}`;
+  };
+
+  // Public portfolio media: optimized WebP display image + lightweight WebP thumbnail.
+  const prepared = await preparePortfolioUpload(file);
+  const mainUrl = await uploadPortfolioImageFile(prepared.display, idToken, newUploadId(), onProgress);
+  let thumbUrl: string | undefined;
+  if (prepared.thumb) {
+    try {
+      thumbUrl = await uploadPortfolioImageFile(prepared.thumb, idToken, newUploadId());
+    } catch {
+      thumbUrl = undefined; // grids fall back to the display image
+    }
+  }
+  rememberImageVariants(mainUrl, { displayUrl: mainUrl, ...(thumbUrl ? { thumbUrl } : {}) });
+  onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+  return mainUrl;
+}
+
+async function uploadPortfolioImageFile(
+  file: File,
+  idToken: string,
+  uploadId: string,
+  onProgress?: (progress: PortfolioImageUploadProgress) => void,
+): Promise<string> {
+  const name = (file.name || "image.png").trim() || "image.png";
   const url = `/api/b2/portfolio-images/${encodeURIComponent(uploadId)}`;
 
   return new Promise((resolve, reject) => {

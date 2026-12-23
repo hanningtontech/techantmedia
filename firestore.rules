@@ -420,5 +420,142 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if isSignedIn();
     }
+
+    /** Photography studio shoot briefs — public create; admin read/manage. */
+    match /shootBriefs/{briefId} {
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.shootType is string
+        && request.resource.data.shootType.size() > 0
+        && request.resource.data.shootType.size() <= 80
+        && request.resource.data.idea is string
+        && request.resource.data.idea.size() <= 4000
+        && request.resource.data.status == 'new';
+      allow read, update, delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Direct studio inquiries — public create; admin read/manage. */
+    match /studioInquiries/{inquiryId} {
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 3000
+        && request.resource.data.status == 'new';
+      allow read, update, delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Client M-Pesa payment confirmations — public create; admin or owning client read. */
+    match /paymentConfirmations/{confirmationId} {
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() > 0
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.mpesaCode is string
+        && request.resource.data.mpesaCode.size() >= 4
+        && request.resource.data.mpesaCode.size() <= 32
+        && request.resource.data.amountKes is number
+        && request.resource.data.amountKes > 0
+        && request.resource.data.status == 'pending';
+      allow read: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Signed-in client owns a quote/invoice when linked by UID or by their verified account email. */
+    function ownsBillingDoc() {
+      return isSignedIn() && (
+        resource.data.get('clientUid', '') == request.auth.uid
+        || (
+          request.auth.token.email != null
+          && resource.data.get('clientEmailNormalized', '') == request.auth.token.email.lower()
+        )
+      );
+    }
+
+    /** Bespoke client custom packages / quotes — admin manage; assigned signed-in client can read. */
+    match /customPackages/{packageId} {
+      allow read: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'))) || ownsBillingDoc();
+      allow write: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Studio invoices & paid receipts — admin manage; assigned signed-in client can read. No public access. */
+    match /invoices/{invoiceId} {
+      allow read: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'))) || ownsBillingDoc();
+      allow write: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Client gallery proofing & favorite selections — client reads/writes own selection; photography admin manages all. */
+    match /galleryProofSelections/{selectionId} {
+      allow read: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (isSignedIn() && (resource == null || resource.data.clientUid == request.auth.uid));
+      allow create, update: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (
+          isSignedIn()
+          && request.resource.data.clientUid == request.auth.uid
+          && request.resource.data.galleryId is string
+          && request.resource.data.selectedPhotoIds is list
+          && request.resource.data.status in ['draft', 'submitted']
+        );
+      allow delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Client cloud archive / storage renewal requests — signed-in client creates & reads own; photography admin manages all. */
+    match /storageRenewalRequests/{requestId} {
+      allow create: if isSignedIn()
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.galleryId is string
+        && request.resource.data.requestedPlan in ['vault_1y', 'archive_3y', 'lifetime']
+        && request.resource.data.mpesaCode is string
+        && request.resource.data.mpesaCode.size() >= 4
+        && request.resource.data.mpesaCode.size() <= 32
+        && request.resource.data.amountKes is number
+        && request.resource.data.amountKes > 0
+        && request.resource.data.status == 'pending';
+      allow read: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (isSignedIn() && resource.data.clientUid == request.auth.uid);
+      allow update, delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
+
+    /** Real client studio reviews — public reads approved only; signed-in client creates/updates own as pending; photography admin moderates all. */
+    match /studioReviews/{reviewId} {
+      allow get: if resource.data.status == 'approved'
+        || (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (isSignedIn() && resource.data.clientUid == request.auth.uid);
+      allow list: if resource.data.status == 'approved'
+        || (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (isSignedIn() && resource.data.clientUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && reviewId == request.auth.uid
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.clientName is string
+        && request.resource.data.clientName.size() <= 80
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 10
+        && request.resource.data.text.size() <= 600;
+      allow update: if (isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography')))
+        || (
+          isSignedIn()
+          && reviewId == request.auth.uid
+          && resource.data.clientUid == request.auth.uid
+          && request.resource.data.clientUid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 10
+          && request.resource.data.text.size() <= 600
+        );
+      allow delete: if isAdmin() && (userIsSuperAdmin() || hasAdminScope('photography'));
+    }
   }
 }

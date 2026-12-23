@@ -104,6 +104,9 @@ async function addClientGalleryPhoto(userId, photo) {
         .doc(`clientGalleries/${userId}/photos/${id}`)
         .set({
         src: String(photo.src ?? ""),
+        ...(typeof photo.previewUrl === "string" && photo.previewUrl.trim()
+            ? { previewUrl: photo.previewUrl.trim() }
+            : {}),
         alt: String(photo.alt ?? ""),
         width: typeof photo.width === "number" ? photo.width : null,
         height: typeof photo.height === "number" ? photo.height : null,
