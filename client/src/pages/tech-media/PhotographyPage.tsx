@@ -156,7 +156,7 @@ export default function PhotographyPage() {
       <button
         type="button"
         onClick={() => setTalkOpen(true)}
-        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-white/25 bg-black/45 px-5 py-3 text-sm font-medium text-white backdrop-blur-sm transition hover:border-white/50 hover:bg-black/65"
+        className="hidden min-h-[46px] items-center justify-center gap-2 rounded-md border border-white/25 bg-black/45 px-5 py-3 text-sm font-medium text-white backdrop-blur-sm transition hover:border-white/50 hover:bg-black/65 sm:inline-flex"
       >
         <MessageCircle className="h-4 w-4" aria-hidden />
         Talk to us
@@ -164,7 +164,7 @@ export default function PhotographyPage() {
       <button
         type="button"
         onClick={() => selectPanel("payments")}
-        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-white/20 bg-black/35 px-4 py-3 text-sm font-medium text-zinc-200 backdrop-blur-sm transition hover:border-white/40 hover:text-white"
+        className="hidden min-h-[46px] items-center justify-center gap-2 rounded-md border border-white/20 bg-black/35 px-4 py-3 text-sm font-medium text-zinc-200 backdrop-blur-sm transition hover:border-white/40 hover:text-white sm:inline-flex"
       >
         <CreditCard className="h-4 w-4" aria-hidden />
         How to pay

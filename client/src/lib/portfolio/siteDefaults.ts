@@ -22,7 +22,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1400&q=80&auto=format&fit=crop",
     logoUrl: "",
     navInitials: "TM",
-    email: "hanningtonkuria5@mail.com",
+    email: "hanningtonkuria5@gmail.com",
     phone: "+254 759 550133",
     youtube: "https://www.youtube.com/@techantmedia",
     socials: [

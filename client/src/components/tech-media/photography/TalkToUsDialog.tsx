@@ -87,7 +87,10 @@ export function TalkToUsDialog({ open, onOpenChange, onOpenPayments }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(90vh,680px)] overflow-y-auto border-white/15 bg-[#111114] text-zinc-100 sm:max-w-lg">
+      <DialogContent
+        overlayClassName="z-[95]"
+        className="z-[100] max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-white/15 bg-[#111114] p-5 text-zinc-100 max-sm:top-[4.5rem] max-sm:max-h-[calc(100dvh-9rem)] max-sm:translate-y-0 sm:max-h-[min(88dvh,680px)] sm:max-w-lg sm:p-6"
+      >
         <DialogHeader>
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-400">
             Direct Studio Contact

@@ -8,6 +8,7 @@ import { MPESA_PAYMENT, type PaymentPurpose } from "@/lib/tech-media/studioSubmi
 import { useFirebaseAuth, isClient } from "@/contexts/FirebaseAuthContext";
 import { subscribeClientGallery } from "@/lib/clientGallery/clientGalleryFirestore";
 import { toMediaCdnUrl } from "@/lib/mediaCdn";
+import { usePreloadImages } from "@/lib/media/preloadImages";
 import type { ClientGalleryMeta, ClientGalleryPhoto } from "@/lib/clientGallery/clientGalleryTypes";
 import {
   extractPhotoFilename,
@@ -144,7 +145,7 @@ function UnlockedGalleryTile({
           <img
             src={tileSrc}
             alt={photo.alt || "Your photo"}
-            loading="lazy"
+            loading="eager"
             decoding="async"
             onError={() => setPreviewFailed(true)}
             draggable={!watermarked}
@@ -358,6 +359,14 @@ export default function MyGalleryPage() {
     () => displayedClearPhotos.map((p) => ({ id: p.id, src: p.src, alt: p.alt || "Your photo" })),
     [displayedClearPhotos],
   );
+
+  // Warm every visible client photo in the background as soon as the gallery loads,
+  // so scrolling never reveals unloaded tiles.
+  const preloadUrls = useMemo(
+    () => displayedClearPhotos.map((p) => toMediaCdnUrl(p.previewUrl || p.src)),
+    [displayedClearPhotos],
+  );
+  usePreloadImages(preloadUrls);
 
   const galleryTitle = profile?.name || profile?.username || "Client Gallery";
   const storagePlan = getStoragePlan(meta?.storagePlan);

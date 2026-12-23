@@ -3,6 +3,7 @@ import justifiedLayout from "justified-layout";
 import type { SitePhotoItem } from "@/lib/portfolio/portfolioTypes";
 import { getPhotoAspectRatio } from "@/lib/portfolio/photoDimensions";
 import { toMediaCdnUrl } from "@/lib/mediaCdn";
+import { usePreloadImages } from "@/lib/media/preloadImages";
 import { cn } from "@/lib/utils";
 import { Bookmark, Check, ImageOff } from "lucide-react";
 
@@ -92,6 +93,7 @@ function TileContent({
   onInspoBookmark?: (photo: SitePhotoItem) => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [errored, setErrored] = useState(false);
   // Grids load the lightweight WebP thumbnail when available; otherwise the (CDN) display image.
   const fullSrc = toMediaCdnUrl(photo.src);
@@ -99,17 +101,28 @@ function TileContent({
   const [useFullSrc, setUseFullSrc] = useState(false);
   const displaySrc = thumbSrc && !useFullSrc ? thumbSrc : fullSrc;
 
+  // Cached images can finish before React attaches onLoad; sync from the element itself.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) setLoaded(true);
+  }, [displaySrc]);
+
   return (
     <>
+      {!loaded && !errored ? (
+        // Soft placeholder sits BEHIND the image, so a decoded photo is never hidden by it.
+        <span className="absolute inset-0 animate-pulse bg-[#141923]" aria-hidden />
+      ) : null}
       {errored ? (
         <div className="flex h-full w-full items-center justify-center bg-zinc-900 text-zinc-600">
           <ImageOff className="h-6 w-6" aria-hidden />
         </div>
       ) : (
         <img
+          ref={imgRef}
           src={displaySrc}
           alt={photo.alt}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           draggable={false}
           onLoad={(e) => {
@@ -130,17 +143,10 @@ function TileContent({
             setLoaded(true);
           }}
           className={cn(
-            "block h-full w-full object-cover transition-all duration-500 group-hover:scale-[1.03]",
-            loaded ? "opacity-100" : "opacity-0",
+            "relative block h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]",
           )}
         />
       )}
-      {!loaded && !errored ? (
-        <span
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-zinc-800/90 via-zinc-900 to-zinc-800/90"
-          aria-hidden
-        />
-      ) : null}
       {selectable ? (
         <span
           className={cn(
@@ -237,6 +243,14 @@ export function JustifiedGalleryGrid({
 
     return { boxes, height: geometry.containerHeight };
   }, [aspectRatios, boxSpacing, containerWidth, fitContent, isMobileWidth, items, targetRowHeight]);
+
+  // Warm every tile on this page in the background as soon as the list is known,
+  // so scrolling never reveals unloaded (black) tiles.
+  const preloadUrls = useMemo(
+    () => items.map((photo) => toMediaCdnUrl(photo.thumbUrl || photo.src)),
+    [items],
+  );
+  usePreloadImages(preloadUrls);
 
   const onImageMeasured = useCallback((id: string, ratio: number) => {
     if (!Number.isFinite(ratio) || ratio <= 0) return;

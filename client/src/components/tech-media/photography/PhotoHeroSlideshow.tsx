@@ -186,11 +186,11 @@ export function PhotoHeroSlideshow({
 
   if (!slideCount) {
     return (
-      <section className="tm-photo-hero relative flex min-h-[68dvh] w-full items-end bg-[#0c0c12] sm:min-h-[82dvh] lg:min-h-[92dvh]">
+      <section className="tm-photo-hero relative flex min-h-[68dvh] w-full items-start bg-[#0c0c12] sm:min-h-[82dvh] sm:items-end lg:min-h-[92dvh]">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative z-10 w-full px-4 pb-12 pt-20 sm:px-8 sm:pb-16 lg:px-12 lg:pb-20"
+          className="relative z-10 w-full px-4 pb-12 pt-6 sm:px-8 sm:pb-16 sm:pt-20 lg:px-12 lg:pb-20"
         >
           <p className="tm-eyebrow text-orange-400">Visual storytelling</p>
           <h1 className="tm-heading-hero mt-2 max-w-4xl font-bold text-white">{title}</h1>
@@ -235,10 +235,25 @@ export function PhotoHeroSlideshow({
         </motion.div>
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#08080c] via-[#08080c]/45 to-black/25" />
+      {/* Desktop / tablet: bottom-weighted scrim behind the copy block */}
+      <div className="pointer-events-none absolute inset-0 z-[2] hidden bg-gradient-to-t from-[#08080c] via-[#08080c]/45 to-black/25 sm:block" />
+      {/* Phone: top-down scrim so the title reads crisply, light bottom gradient behind the CTA + dots.
+          The middle of the photo stays clear so the slideshow subjects are fully visible. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-[46%] bg-gradient-to-b from-black/80 via-black/40 to-transparent sm:hidden" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[30%] bg-gradient-to-t from-[#08080c]/85 via-[#08080c]/35 to-transparent sm:hidden" />
 
-      <div className="relative z-10 flex min-h-[66dvh] flex-col justify-end sm:min-h-[76dvh] md:min-h-[82dvh] lg:min-h-[92dvh]">
-        <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-20 sm:px-6 sm:pb-14 sm:pt-24 md:px-8 lg:px-12 lg:pb-20">
+      <div className="relative z-10 flex min-h-[66dvh] flex-col justify-between sm:min-h-[76dvh] sm:justify-end md:min-h-[82dvh] lg:min-h-[92dvh]">
+        {/* Phone: title block pinned to the top of the hero */}
+        <div className="mx-auto w-full max-w-7xl px-4 pt-5 sm:hidden">
+          {current.caption ? (
+            <p className="tm-eyebrow mb-1.5 text-orange-300/95 [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">{current.caption}</p>
+          ) : null}
+          <h1 className="tm-heading-hero max-w-5xl font-bold text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.65)]">{title}</h1>
+          <p className="tm-body-lg mt-2 max-w-2xl text-zinc-100/95 [text-shadow:0_1px_10px_rgba(0,0,0,0.6)]">{subtitle}</p>
+        </div>
+
+        {/* Tablet / desktop: original bottom-aligned copy + all actions */}
+        <div className="mx-auto hidden w-full max-w-7xl px-4 pb-12 pt-20 sm:block sm:px-6 sm:pb-14 sm:pt-24 md:px-8 lg:px-12 lg:pb-20">
           {current.caption ? (
             <p className="tm-eyebrow mb-2 text-orange-300/95">{current.caption}</p>
           ) : null}
@@ -246,6 +261,11 @@ export function PhotoHeroSlideshow({
           <p className="tm-body-lg mt-3 max-w-2xl text-zinc-200/95 sm:mt-4">{subtitle}</p>
           {actions ? <div className="pointer-events-auto mt-6 sm:mt-8">{actions}</div> : null}
         </div>
+
+        {/* Phone: single action (Describe your shoot) sits just above the slide dots */}
+        {actions ? (
+          <div className="pointer-events-auto mx-auto w-full max-w-7xl px-4 pb-11 pt-6 sm:hidden">{actions}</div>
+        ) : null}
 
         {slideCount > 1 ? (
           <>
